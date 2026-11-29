@@ -21,6 +21,11 @@ type Props = {
 };
 const selectionLabels = { pending: '已报名，等待入选', selected: '已入选', overflow: '未入选，人数超额', cancelled: '人数不足，挑战取消' };
 
+function subtotal(ids: number[], captains: ReadonlyMap<number, ResurrectionCaptain>) {
+  const published = ids.map(id => captains.get(id)?.points).filter((points): points is number => points != null);
+  return published.length ? published.reduce((sum, points) => sum + points, 0) : null;
+}
+
 export default function ResurrectionPanel({ player, players, community, client, onRegistered, assets, captains }: Props) {
   const [own, setOwn] = useState<OwnStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,6 +66,10 @@ export default function ResurrectionPanel({ player, players, community, client, 
   const status = own?.entryId === identity ? own : null;
   const state = liveRoster ?? community?.resurrection ?? status;
   const selection = community?.resurrection?.result ?? state?.selection ?? community?.resurrection?.selection;
+  const totals = selection ? {
+    abyss: selection.abyssScore ?? subtotal(selection.abyss, captains),
+    ice: selection.iceScore ?? subtotal(selection.ice, captains),
+  } : null;
   const signupClosed = Boolean(selection) || clock >= Date.parse(resurrectionClosesAt);
   const open = !signupClosed && clock >= Date.parse(resurrectionOpensAt);
   const side = status?.eliminated ? 'abyss' : 'ice';
@@ -148,7 +157,9 @@ export default function ResurrectionPanel({ player, players, community, client, 
             <time dateTime={item.created_at}>{chinaTime(item.created_at)}</time>
           </li>)}
         </ol> : null}
-        {selection?.[team].length ? <strong className={styles.total}>{selection[team === 'abyss' ? 'abyssScore' : 'iceScore'] ?? '—'} 分</strong> : null}
+        {selection?.[team].length ? <strong className={styles.total}>
+          {selection.status === 'selected' ? '暂计' : '总分'} {totals?.[team] ?? '—'} 分
+        </strong> : null}
       </section>)}
     </div>
     {selection?.status === 'cancelled' ? <p role="status">任一组不足 5 人，挑战取消，本轮按常规规则结算。</p>
