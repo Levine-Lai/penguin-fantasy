@@ -44,8 +44,8 @@ test('selected teams show both captain choices and the actual scoring captain po
   await expect(panel.getByText(members[16].teamName, { exact: true })).toHaveCount(0);
   await expect(panel.getByText('报名时间（北京时间）', { exact: false })).toHaveCount(0);
   await expect(panel.locator('time')).toHaveCount(0);
-  await expect(panel.getByText('暂计 8 分', { exact: true })).toBeVisible();
-  await expect(panel.getByText('暂计 0 分', { exact: true })).toBeVisible();
+  await expect(panel.getByText('当前 8 分', { exact: true })).toBeVisible();
+  await expect(panel.getByText('当前 0 分', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toContainText('等待 GW12 正式结算');
   officiallySettled = true;
   await page.reload();
