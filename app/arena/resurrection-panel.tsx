@@ -158,7 +158,7 @@ export default function ResurrectionPanel({ player, players, community, client, 
           </li>)}
         </ol> : null}
         {selection?.[team].length ? <strong className={styles.total}>
-          {selection.status === 'selected' ? '暂计' : '总分'} {totals?.[team] ?? '—'} 分
+          {selection.status === 'selected' ? '当前' : '总分'} {totals?.[team] ?? '—'} 分
         </strong> : null}
       </section>)}
     </div>
