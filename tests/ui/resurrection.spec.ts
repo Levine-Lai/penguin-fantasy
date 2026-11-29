@@ -8,22 +8,24 @@ test('selected teams show both captain choices and the actual scoring captain po
   const members = snapshot.league.teams.slice(0, 17) as Array<{ entryId: number; teamName: string }>;
   const [abyss, ice] = [members.slice(0, 8), members.slice(8, 16)].map(team => team.map(player => player.entryId));
   const result = { gw: 12, status: 'success', abyss, ice, abyssScore: 51, iceScore: 42 };
+  let officiallySettled = false;
   const arena = { gw: 12, open: false, deadline: '2026-11-28T13:30:00Z', selectionReady: true };
   const resurrection = { gw: 12, open: false, result,
     selection: { ...result, status: 'selected', abyssScore: null, iceScore: null }, counts: { abyss: 9, ice: 8 },
     registrations: members.map(({ entryId }) => ({ entry_id: entryId, side: ice.includes(entryId) ? 'ice' : 'abyss', created_at: '2026-11-26T04:00:00Z' })),
   };
   const history = { ...snapshot.history, snapshots: [...snapshot.history.snapshots, {
-    gw: 12, ready: true, finished: true, officialFinalized: true, deadlineHasPassed: true, deadlineTime: arena.deadline,
+    gw: 12, ready: true, finished: false, officialFinalized: false, deadlineHasPassed: true, deadlineTime: arena.deadline,
     teams: members.map((player, index) => ({ ...player, captainName: '原选队长', viceCaptainName: '副队长',
       usedViceCaptain: index === 0, scoringCaptainName: index === 0 ? '副队长' : '原选队长',
-      originalCaptainPoints: 0, captainPoints: index === 0 ? 8 : 0, captainStatus: 'finished', captainPickRate: 10 })),
+      originalCaptainPoints: 0, captainPoints: index === 0 ? 8 : index === 2 || index === 16 ? 20 : 0,
+      captainStatus: index === 2 ? 'playing' : 'finished', captainPickRate: 10 })),
   }] };
   await page.route('https://penguin-fantasy.pages.dev/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ json: path === '/api/league' ? snapshot.league : path === '/api/history' ? history :
       path === '/api/resurrection' ? resurrection :
-      { arena, members, results: [], announcements: [], duels: [], resurrection } });
+      { arena, members, results: [], announcements: [], duels: [], resurrection: { ...resurrection, result: officiallySettled ? result : null } } });
   });
   await page.goto('/');
   const panel = page.getByRole('region', { name: '深渊复生', exact: true });
@@ -42,6 +44,13 @@ test('selected teams show both captain choices and the actual scoring captain po
   await expect(panel.getByText(members[16].teamName, { exact: true })).toHaveCount(0);
   await expect(panel.getByText('报名时间（北京时间）', { exact: false })).toHaveCount(0);
   await expect(panel.locator('time')).toHaveCount(0);
+  await expect(panel.getByText('暂计 8 分', { exact: true })).toBeVisible();
+  await expect(panel.getByText('暂计 0 分', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('status')).toContainText('等待 GW12 正式结算');
+  officiallySettled = true;
+  await page.reload();
+  await expect(panel.getByText('总分 51 分', { exact: true })).toBeVisible();
+  await expect(panel.getByText('总分 42 分', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toContainText('深渊复生成功');
 });
 
