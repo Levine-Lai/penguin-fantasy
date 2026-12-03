@@ -52,6 +52,12 @@ test('selected teams show both captain choices and the actual scoring captain po
   await expect(panel.getByText('总分 51 分', { exact: true })).toBeVisible();
   await expect(panel.getByText('总分 42 分', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toContainText('深渊复生成功');
+
+  await page.clock.setFixedTime(new Date('2026-12-03T00:00:00Z'));
+  await page.reload();
+  await expect(page.locator('[data-current-trial]')).toHaveText('GW 13');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '正式决斗', exact: true })).toBeVisible();
 });
 
 for (const width of [320, 375, 390, 768, 1440]) {

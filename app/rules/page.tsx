@@ -28,7 +28,6 @@ export default function RulesPage() {
           <li>深渊组胜则全员以 1 血复活，冰海组各扣 1 血；深渊组负则继续淘汰，冰海组各加 1 血。</li>
           <li>挑战开启后，GW13 取消前 5 组限制；每人每轮一组、个人剩余挑战次数、同队长无效及报名窗口照常。</li>
         </ul>
-        <footer><a href={`${siteBasePath}/#resurrection`}>前往报名</a></footer>
       </article></section>
       <section className="rules-grid">{phases.map((phase) => <article className="rule-stage" key={phase.id}><header><strong>{phase.id}</strong><div><small>{phase.range}</small><h2>{phase.title}</h2></div></header><ul>{phase.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul><footer><span>晋级</span><strong>{phase.advance}</strong></footer></article>)}</section>
     </main>
