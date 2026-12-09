@@ -9,6 +9,13 @@ import type { createDuelClient } from './duel-client';
 import layout from './live-arena.module.css';
 import styles from './ice-hunt-panel.module.css';
 
+const healthRewards = [
+  { lead: '1–2 分', hp: 1 },
+  { lead: '3–5 分', hp: 2 },
+  { lead: '6–10 分', hp: 3 },
+  { lead: '≥11 分', hp: 4 },
+];
+
 type Props = {
   assets: CSSProperties;
   client: ReturnType<typeof createDuelClient> | null;
@@ -58,13 +65,15 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
       <div><small>GW{iceHuntGw}</small><h2 id="ice-hunt-title">冰海狩猎时刻</h2></div>
       <time className={layout.deadline} dateTime={closesAt}>{closed ? '已截止' : `${chinaTime(closesAt)} 截止（北京时间）`}</time>
     </header>
+    {!closed ? <p className={styles.ruleText}>截止前可反复修改，以最后一次保存为准。</p> : null}
     <form onSubmit={save}>
       <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
         {(Object.keys(iceHuntPositions) as IceHuntPosition[]).map(position => {
           const option = iceHuntPositions[position];
           return <label key={position} className={`${layout.profile} ${styles.option}`}>
             <input type="radio" name="ice-hunt-position" value={position} checked={(closed ? choice?.position : draft) === position} onChange={() => { setDraft(position); setError(''); }} />
-            <span><strong>{option.name}</strong><small>{option.criteria}</small></span>
+            <strong>{option.name} <span className={styles.positionCode}>{position.toUpperCase()}</span></strong>
+            <small>{option.criteria}</small>
           </label>;
         })}
       </fieldset>
@@ -79,5 +88,11 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
       </div>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
     </form>
+    <div className={styles.rewards}>
+      <p className={styles.ruleText}>按你的队长领先猎物的分差加血。同分或落后不加血。</p>
+      <ul aria-label="加血规则">
+        {healthRewards.map(({ lead, hp }) => <li key={hp}><span>{lead}</span><strong>+{hp} 血</strong></li>)}
+      </ul>
+    </div>
   </section>;
 }
