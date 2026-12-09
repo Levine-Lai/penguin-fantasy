@@ -1,5 +1,7 @@
 import { operationsFetch, type ArenaConfig, type DuelSelection } from '../operations-client.ts';
 
+import type { IceHuntChoice, IceHuntPosition } from '../../shared/ice-hunt.ts';
+
 export type Mine = { entryId: number; arena?: ArenaConfig; hp?: number; eliminated?: boolean; eliminatedGw?: number | null; resurrectionLocked?: boolean; remaining: number; selectionStatus?: DuelSelection | null; gw: number; submitted: boolean; challenge: { targetId: number; targetName: string } | null };
 export type PlayerSession = { entryId: number; token: string; mine: Mine };
 export type Challenge = { gw: number; targetId: number; targetName: string };
@@ -47,6 +49,19 @@ export function createDuelClient(entryId: number) {
   };
   return {
     read,
+    async iceHunt(position?: IceHuntPosition): Promise<IceHuntChoice> {
+      if (!token) await renew();
+      const request = () => operationsFetch<IceHuntChoice>('/ice-hunt', {
+        headers: { authorization: `Bearer ${token}` },
+        ...(position ? { method: 'POST', body: JSON.stringify({ position }) } : {}),
+      });
+      try { return await request(); }
+      catch (reason) {
+        if ((reason as { status?: number }).status !== 401) throw reason;
+        await renew();
+        return request();
+      }
+    },
     async submit(challenge: Challenge): Promise<PlayerSession> {
       // The form already obtained this signed status. Reuse a recent one rather
       // than putting another network read in front of the atomic server insert.

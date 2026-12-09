@@ -1,6 +1,7 @@
 import { arenaWindow, selectRound, usedChallengeSql, usesChallenge } from './duel-rules.ts';
 import { commitRound, publicationRevision, publishedHistory, publishedRound } from './publication.ts';
 import { playerHealth } from '../../../shared/player-health.ts';
+import { iceHuntGw, isIceHuntPosition, type IceHuntPosition } from '../../../shared/ice-hunt.ts';
 import { resurrectionGw, type ResurrectionResult } from '../../../shared/resurrection.ts';
 import { registerResurrection, resurrectionLockSql, resurrectionState, selectResurrection } from './resurrection.ts';
 
@@ -183,7 +184,7 @@ export async function submitDuel(db: OpsDatabase, gw: number, challengerId: numb
 }
 export async function handleOperations(request: Request, env: OpsEnv): Promise<Response | null> {
   const url = new URL(request.url); const path = url.pathname;
-  if (!/^\/api\/(admin(?:\/|$)|community$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
+  if (!/^\/api\/(admin(?:\/|$)|community$|ice-hunt$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
   try {
     const origin = request.headers.get('origin');
     if (origin && !origins.has(origin) && !/^http:\/\/localhost:\d+$/.test(origin)) throw new ApiError(403, '来源不受支持');
@@ -322,6 +323,31 @@ export async function handleOperations(request: Request, env: OpsEnv): Promise<R
       if (!(await roster(env)).some(member => member.entryId === entryId)) throw new ApiError(403, '玩家不在当前联赛中');
       const token = await signSession(env.SESSION_SECRET, { role: 'player', entryId, exp: Date.now() + 12 * 3600000 });
       return response({ token, entryId }, request);
+    }
+    if (path === '/api/ice-hunt' && ['GET', 'POST'].includes(request.method)) {
+      const entryId = await playerSession(env, request);
+      const closesAt = await deadline(env, iceHuntGw);
+      if (!closesAt || !Number.isFinite(Date.parse(closesAt))) throw new ApiError(503, 'GW15 赛程尚未就绪');
+      const health = await healthState(env);
+      const eligible = !health.player(entryId).eliminated;
+      if (request.method === 'GET') {
+        const saved = await db.prepare('SELECT position FROM ice_hunt_choices WHERE gw=? AND entry_id=?')
+          .bind(iceHuntGw, entryId).first<{ position: IceHuntPosition }>();
+        return response({ position: saved?.position ?? null, eligible, deadline: closesAt }, request);
+      }
+      if (Date.now() >= Date.parse(closesAt)) throw new ApiError(409, '狩猎选择已截止');
+      if (!eligible) throw new ApiError(403, '仅存活玩家可参与');
+      await limit(env, request, 'ice-hunt-submit', 60, 60000);
+      const { position } = await body(request);
+      if (!isIceHuntPosition(position)) throw new ApiError(400, '请选择有效位置');
+      const written = await db.prepare(`INSERT INTO ice_hunt_choices(gw,entry_id,position)
+        SELECT ?,?,? WHERE julianday('now') < julianday(?)
+        AND (SELECT COALESCE(SUM(revision),0) FROM published_rounds)=?
+        AND (SELECT COUNT(*) FROM duels WHERE deleted_at IS NOT NULL)=?
+        ON CONFLICT(gw,entry_id) DO UPDATE SET position=excluded.position`)
+        .bind(iceHuntGw, entryId, position, closesAt, health.revision, health.removed).run();
+      if (written.meta.changes !== 1) throw new ApiError(409, '资格或截止状态已变化，请重试');
+      return response({ position, eligible, deadline: closesAt }, request);
     }
     if (path === '/api/resurrection' && request.method === 'GET') {
       return response(await resurrectionState(env, undefined, Date.now(), true), request);

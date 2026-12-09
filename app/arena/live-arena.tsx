@@ -6,6 +6,7 @@ import { createDuelClient, UncertainSubmission, type PlayerSession } from './due
 import frame from '../test/arena.module.css';
 import styles from './live-arena.module.css';
 import heading from '../components/section-heading.module.css';
+import IceHuntPanel from './ice-hunt-panel';
 import ResurrectionPanel, { type ResurrectionCaptain } from './resurrection-panel';
 
 type DuelCaptainRound = { gw: number; points: number; status?: 'not_started' | 'playing' | 'finished'; usedViceCaptain?: boolean };
@@ -34,8 +35,9 @@ function DuelHealth({ hp }: { hp: number | undefined }) {
   return <div className={styles.duelHealth}>{hp === undefined ? <small>血量 —</small> : <ConfirmHealth hp={hp} />}</div>;
 }
 
-export default function LiveArena({ player, players, showResurrection, resurrectionCaptains }: {
+export default function LiveArena({ player, players, showResurrection, resurrectionCaptains, iceHunt }: {
   player: DuelPlayer | null; players: DuelPlayer[]; showResurrection: boolean; resurrectionCaptains: ReadonlyMap<number, ResurrectionCaptain>;
+  iceHunt?: { deadline: string; now: number };
 }) {
   const [community, setCommunity] = useState<Community | null>(null);
   const [session, setSession] = useState<PlayerSession | null>(null);
@@ -280,6 +282,7 @@ export default function LiveArena({ player, players, showResurrection, resurrect
   };
   const selectionHealth = (hp: number) => <span className={styles.selectionHealth} aria-label={`血量 ${hp}`}><b>{hp}</b><span aria-hidden="true">{Array.from({ length: hp }, (_, index) => <i className="blood-drop" key={index} />)}</span></span>;
   return <div className={frame.preview}>
+    {iceHunt ? <IceHuntPanel key={identity ?? 'guest'} {...iceHunt} client={client} assets={assets} /> : null}
     {showResurrection ? <ResurrectionPanel player={player} players={players} community={community} client={client} onRegistered={reload} assets={assets} captains={resurrectionCaptains} /> : null}
     <section className={`${frame.arena} ${styles.panel}`} style={assets} aria-label="正式决斗">
       <header className={`${heading.heading} ${styles.header}`}>
