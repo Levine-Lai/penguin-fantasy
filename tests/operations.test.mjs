@@ -827,3 +827,28 @@ test('the public feed exposes last-round settlements without disclosing next-rou
   assert.equal(body.previousRound.allDuels[1].selection_status, 'same_captain');
   assert.ok(!JSON.stringify(body).includes('private-next'));
 });
+
+test('GW15 hunt saves one editable choice per survivor and locks it at the official deadline', async () => {
+  const { db, env, cache, request } = await setup();
+  const setDeadline = time => cache.set('fpl:bootstrap', { value: { events: [{ id: 15, deadline_time: new Date(time).toISOString() }] } });
+  setDeadline(Date.now() + 3600000);
+  cache.set('snapshot:history', [{ gw: 14, finished: true, officialFinalized: true, teams: [{ entryId: 2, captainPoints: 2 }] }]);
+  const player = async entryId => ({ authorization: `Bearer ${await signSession(env.SESSION_SECRET, { role: 'player', entryId, exp: Date.now() + 60000 })}` });
+  const survivor = await player(1);
+  const eliminated = await player(2);
+  const read = headers => request('/ice-hunt', 'GET', undefined, headers);
+  const save = (position, headers) => request('/ice-hunt', 'POST', { position, entryId: 2 }, headers);
+
+  assert.equal((await read()).status, 401);
+  assert.equal((await save('gk', eliminated)).status, 403);
+  assert.equal((await save('constructor', survivor)).status, 400);
+  assert.equal((await save('gk', survivor)).status, 200);
+  assert.equal((await save('mid', survivor)).status, 200);
+  assert.equal((await (await read(survivor)).json()).position, 'mid');
+  assert.equal((await (await read(eliminated)).json()).position, null);
+  assert.deepEqual(db.sqlite.prepare('SELECT gw,entry_id,position FROM ice_hunt_choices').all().map(row => Object.values(row)), [[15, 1, 'mid']]);
+
+  setDeadline(Date.now());
+  assert.equal((await save('fwd', survivor)).status, 409);
+  assert.equal((await (await read(survivor)).json()).position, 'mid');
+});

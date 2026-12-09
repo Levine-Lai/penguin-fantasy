@@ -1,0 +1,83 @@
+'use client';
+
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { iceHuntGw, iceHuntPositions, type IceHuntChoice, type IceHuntPosition } from '../../shared/ice-hunt';
+import { chinaTime } from '../operations-client';
+import heading from '../components/section-heading.module.css';
+import frame from '../test/arena.module.css';
+import type { createDuelClient } from './duel-client';
+import layout from './live-arena.module.css';
+import styles from './ice-hunt-panel.module.css';
+
+type Props = {
+  assets: CSSProperties;
+  client: ReturnType<typeof createDuelClient> | null;
+  deadline: string;
+  now: number;
+};
+
+export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
+  const [choice, setChoice] = useState<IceHuntChoice | null>(null);
+  const [draft, setDraft] = useState<IceHuntPosition | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const closesAt = choice?.deadline ?? deadline;
+  const closed = now >= Date.parse(closesAt);
+
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    void client.iceHunt().then(result => {
+      if (!active) return;
+      setChoice(result);
+      setDraft(result.position);
+    }).catch(reason => { if (active) setError(reason.message); });
+    return () => { active = false; };
+  }, [client, attempt]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !draft || !choice?.eligible || closed || saving || draft === choice.position) return;
+    setSaving(true);
+    setError('');
+    try {
+      setChoice(await client.iceHunt(draft));
+    } catch (reason) {
+      // An interrupted response can still have committed the choice.
+      const actual = await client.iceHunt().catch(() => null);
+      if (actual) setChoice(actual);
+      if (actual?.position !== draft) setError(reason instanceof Error ? reason.message : '保存失败，请重试');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section className={`${frame.arena} ${layout.panel} ${styles.panel}`} style={assets} aria-labelledby="ice-hunt-title">
+    <header className={`${heading.heading} ${layout.header}`}>
+      <div><small>GW{iceHuntGw}</small><h2 id="ice-hunt-title">冰海狩猎时刻</h2></div>
+      <time className={layout.deadline} dateTime={closesAt}>{closed ? '已截止' : `${chinaTime(closesAt)} 截止（北京时间）`}</time>
+    </header>
+    <form onSubmit={save}>
+      <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
+        {(Object.keys(iceHuntPositions) as IceHuntPosition[]).map(position => {
+          const option = iceHuntPositions[position];
+          return <label key={position} className={`${layout.profile} ${styles.option}`}>
+            <input type="radio" name="ice-hunt-position" value={position} checked={(closed ? choice?.position : draft) === position} onChange={() => { setDraft(position); setError(''); }} />
+            <span><strong>{option.name}</strong><small>{option.criteria}</small></span>
+          </label>;
+        })}
+      </fieldset>
+      <div className={styles.actions}>
+        {choice?.position ? <p role="status">{closed ? '最终选择' : '已保存'} · {iceHuntPositions[choice.position].name}</p>
+          : closed ? (choice ? <p>本轮未选择</p> : null)
+          : !client ? <p>登录后选择挑战位置</p>
+          : choice && !choice.eligible ? <p>仅存活玩家可参与</p>
+          : !choice && !error ? <p role="status">读取选择中…</p> : null}
+        {!closed && choice?.eligible ? <button type="submit" className={frame.challengeButton} disabled={!draft || draft === choice.position || saving}><strong>{saving ? '保存中…' : '保存选择'}</strong></button> : null}
+        {!choice && error ? <button type="button" className={frame.challengeButton} onClick={() => { setError(''); setAttempt(attempt + 1); }}><strong>重新读取</strong></button> : null}
+      </div>
+      {error ? <p role="alert" className={styles.error}>{error}</p> : null}
+    </form>
+  </section>;
+}

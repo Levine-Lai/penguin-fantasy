@@ -1,0 +1,29 @@
+section.panel { margin-block-end: 2rem; }
+.options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+  min-inline-size: 0;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: .6rem;
+  overflow-wrap: anywhere;
+}
+.option:has(input:checked) { border-color: var(--color-accent); }
+.option input { margin: .3em 0 0; accent-color: var(--color-accent); }
+.option small { display: block; margin-top: .3rem; color: var(--color-muted); font-size: var(--ui-text-sm); }
+.options:not(:disabled) .option { cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
+.actions p { margin: 0; color: var(--color-muted); }
+.error { color: var(--color-error); }
+
+@media (max-width: 48rem) {
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
