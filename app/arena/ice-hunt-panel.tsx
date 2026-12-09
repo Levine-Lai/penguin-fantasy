@@ -54,15 +54,15 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
   }
 
   return <section className={`${frame.arena} ${layout.panel} ${styles.panel}`} style={assets} aria-labelledby="ice-hunt-title">
-    <header className={heading.heading}>
+    <header className={`${heading.heading} ${layout.header}`}>
       <div><small>GW{iceHuntGw}</small><h2 id="ice-hunt-title">冰海狩猎时刻</h2></div>
-      <time dateTime={closesAt}>{closed ? '已截止' : `${chinaTime(closesAt)} 截止（北京时间）`}</time>
+      <time className={layout.deadline} dateTime={closesAt}>{closed ? '已截止' : `${chinaTime(closesAt)} 截止（北京时间）`}</time>
     </header>
     <form onSubmit={save}>
       <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
         {(Object.keys(iceHuntPositions) as IceHuntPosition[]).map(position => {
           const option = iceHuntPositions[position];
-          return <label key={position} className={styles.option}>
+          return <label key={position} className={`${layout.profile} ${styles.option}`}>
             <input type="radio" name="ice-hunt-position" value={position} checked={(closed ? choice?.position : draft) === position} onChange={() => { setDraft(position); setError(''); }} />
             <span><strong>{option.name}</strong><small>{option.criteria}</small></span>
           </label>;
@@ -70,12 +70,12 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
       </fieldset>
       <div className={styles.actions}>
         {choice?.position ? <p role="status">{closed ? '最终选择' : '已保存'} · {iceHuntPositions[choice.position].name}</p>
-          : closed ? <p>{client && choice ? '本轮未选择' : '报名已截止'}</p>
+          : closed ? (choice ? <p>本轮未选择</p> : null)
           : !client ? <p>登录后选择挑战位置</p>
           : choice && !choice.eligible ? <p>仅存活玩家可参与</p>
           : !choice && !error ? <p role="status">读取选择中…</p> : null}
-        {!closed && choice?.eligible ? <button type="submit" className={styles.button} disabled={!draft || draft === choice.position || saving}>{saving ? '保存中…' : '保存选择'}</button> : null}
-        {!choice && error ? <button type="button" className={styles.button} onClick={() => { setError(''); setAttempt(attempt + 1); }}>重新读取</button> : null}
+        {!closed && choice?.eligible ? <button type="submit" className={frame.challengeButton} disabled={!draft || draft === choice.position || saving}><strong>{saving ? '保存中…' : '保存选择'}</strong></button> : null}
+        {!choice && error ? <button type="button" className={frame.challengeButton} onClick={() => { setError(''); setAttempt(attempt + 1); }}><strong>重新读取</strong></button> : null}
       </div>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
     </form>
