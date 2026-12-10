@@ -25,6 +25,7 @@ section.panel { margin-block-end: 2rem; }
 .actions p { margin: 0; color: var(--color-muted); }
 .error { color: var(--color-error); }
 .ruleText { margin: 0; color: var(--color-muted); font-size: var(--ui-text-sm); }
+.ruleText + .ruleText { margin-top: .4rem; }
 .rewards { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--arena-rule); }
 .rewards ul {
   display: grid;
