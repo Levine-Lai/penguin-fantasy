@@ -65,6 +65,7 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
       <div><small>GW{iceHuntGw}</small><h2 id="ice-hunt-title">冰海狩猎时刻</h2></div>
       <time className={layout.deadline} dateTime={closesAt}>{closed ? '已截止' : `${chinaTime(closesAt)} 截止（北京时间）`}</time>
     </header>
+    <p className={styles.ruleText}>任选一个位置作为狩猎目标。下方条件是猎物本赛季表现的线索，具体名单将在截止后公布。</p>
     {!closed ? <p className={styles.ruleText}>截止前可反复修改，以最后一次保存为准。</p> : null}
     <form onSubmit={save}>
       <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
@@ -89,7 +90,7 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
     </form>
     <div className={styles.rewards}>
-      <p className={styles.ruleText}>按你的队长领先猎物的分差加血。同分或落后不加血。</p>
+      <p className={styles.ruleText}>用你在 GW15 实际选用的队长与猎物比得分。队长可选任意球员，无须与猎物同位置。领先按分差加血，同分或落后不加血。</p>
       <ul aria-label="加血规则">
         {healthRewards.map(({ lead, hp }) => <li key={hp}><span>{lead}</span><strong>+{hp} 血</strong></li>)}
       </ul>
