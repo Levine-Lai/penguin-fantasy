@@ -848,7 +848,47 @@ test('GW15 hunt saves one editable choice per survivor and locks it at the offic
   assert.equal((await (await read(eliminated)).json()).position, null);
   assert.deepEqual(db.sqlite.prepare('SELECT gw,entry_id,position FROM ice_hunt_choices').all().map(row => Object.values(row)), [[15, 1, 'mid']]);
 
+  assert.equal((await request('/ice-hunt/results')).status, 409);
   setDeadline(Date.now());
+  const results = await request('/ice-hunt/results');
+  assert.equal(results.status, 200);
+  assert.deepEqual(await results.json(), { choices: [{ entryId: 1, position: 'mid', teamName: 'Player 1' }] });
   assert.equal((await save('fwd', survivor)).status, 409);
   assert.equal((await (await read(survivor)).json()).position, 'mid');
+});
+
+test('GW15 daily snapshot publishes official hunt points for started fixtures', async () => {
+  const { env, cache } = await setup();
+  const roster = cache.get('league:roster');
+  const bootstrap = {
+    events: [{ id: 15, name: 'GW15', deadline_time: new Date(Date.now() - 3600000).toISOString(), finished: false }],
+    elements: [{ id: 101, web_name: 'Captain', team: 2 }, { id: 529, web_name: 'Roefs', team: 1 }, { id: 34, web_name: 'Pau', team: 3 }],
+  };
+  cache.set('league:roster:cached', { value: roster, cachedAt: new Date().toISOString() });
+  cache.set('picks:gw:15', {
+    gw: 15, completedAt: new Date().toISOString(), checkedEntryIds: roster.map(m => m.entryId),
+    picksByEntry: Object.fromEntries(roster.map(m => [m.entryId, { captainId: 101, viceCaptainId: 529, multiplier: 3 }])),
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/bootstrap-static/')) return Response.json(bootstrap);
+    if (path.endsWith('/live/')) return Response.json({ elements: [
+      { id: 101, stats: { total_points: 6, minutes: 60 } },
+      { id: 529, stats: { total_points: 0, minutes: 60 } },
+      { id: 34, stats: { total_points: 0, minutes: 0 } },
+    ] });
+    if (path.endsWith('/fixtures/')) return Response.json([
+      { team_h: 1, team_a: 2, started: true, finished: false, finished_provisional: false },
+      { team_h: 3, team_a: 4, started: false, finished: false, finished_provisional: false },
+    ]);
+    throw new Error(`Unexpected request ${path}`);
+  };
+  try {
+    await publishDailySnapshot(env);
+    const round = await publishedRound(env, 15);
+    assert.deepEqual(round.iceHuntScores, { gk: 0 });
+    assert.equal(round.teams[0].captainPoints, 6);
+    assert.equal(round.officialFinalized, false);
+  } finally { globalThis.fetch = originalFetch; }
 });

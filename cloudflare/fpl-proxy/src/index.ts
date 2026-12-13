@@ -1,6 +1,7 @@
 import { selectDueRounds, selectRound } from './duel-rules.ts';
 import { handleOperations, pruneOperations, type OpsDatabase, type Snapshot } from './operations.ts';
 import { commitRound, publicationRevision, publishedHistory, publishedRound } from './publication.ts';
+import { iceHuntGw, iceHuntTargets, type IceHuntScores, type IceHuntPosition } from '../../../shared/ice-hunt.ts';
 
 interface KVNamespace {
   get<T>(key: string, type: "json"): Promise<T | null>;
@@ -299,6 +300,16 @@ async function publishDailySnapshot(env: Env, requestedGw?: number, now = Date.n
       };
     });
 
+    const iceHuntScores: IceHuntScores = {};
+    if (event.id === iceHuntGw && deadlineHasPassed) {
+      for (const position of Object.keys(iceHuntTargets) as IceHuntPosition[]) {
+        const { playerId } = iceHuntTargets[position];
+        const stats = liveStats[playerId];
+        if (stats && fixtureStatusForPlayer(playerId, playerTeams, fixtures) !== 'not_started') {
+          iceHuntScores[position] = stats.total_points;
+        }
+      }
+    }
     const completed = isPicksCompleteForRoster(picksDocument, roster);
     const snapshot = {
       ready: deadlineHasPassed && denominator > 0,
@@ -320,6 +331,7 @@ async function publishDailySnapshot(env: Env, requestedGw?: number, now = Date.n
       pointsDefinition: "原队长完赛且未出场时改用已出场副队长的基础分；不计算队长双倍或三倍倍率",
       captainPickRateDefinition: "本联赛中选择该球员为当周队长的有效队伍数 / 本联赛当周可读取队长选择的队伍数",
       teams,
+      ...(event.id === iceHuntGw ? { iceHuntScores } : {}),
       updatedAt: new Date().toISOString(),
     };
 

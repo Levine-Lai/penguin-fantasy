@@ -41,3 +41,21 @@ section.panel { margin-block-end: 2rem; }
 @media (max-width: 48rem) {
   .options, .rewards ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.results { align-items: start; }
+.target { overflow-wrap: anywhere; }
+.target summary { cursor: pointer; }
+.target summary > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  margin-block: .45rem;
+}
+.target summary > strong { display: block; font-size: var(--ui-text-lg); }
+.target summary > small, .target p { display: block; color: var(--color-muted); font-size: var(--ui-text-sm); }
+.rosterLabel { display: inline-block; margin-top: .5rem; color: var(--color-accent); font-size: var(--ui-text-sm); }
+.target ul, .target p { margin: .65rem 0 0; }
+.target ul { padding-left: 1.25em; }
+.target li + li { margin-top: .3rem; }

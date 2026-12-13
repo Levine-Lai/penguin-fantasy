@@ -184,7 +184,7 @@ export async function submitDuel(db: OpsDatabase, gw: number, challengerId: numb
 }
 export async function handleOperations(request: Request, env: OpsEnv): Promise<Response | null> {
   const url = new URL(request.url); const path = url.pathname;
-  if (!/^\/api\/(admin(?:\/|$)|community$|ice-hunt$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
+  if (!/^\/api\/(admin(?:\/|$)|community$|ice-hunt(?:\/results)?$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
   try {
     const origin = request.headers.get('origin');
     if (origin && !origins.has(origin) && !/^http:\/\/localhost:\d+$/.test(origin)) throw new ApiError(403, '来源不受支持');
@@ -323,6 +323,20 @@ export async function handleOperations(request: Request, env: OpsEnv): Promise<R
       if (!(await roster(env)).some(member => member.entryId === entryId)) throw new ApiError(403, '玩家不在当前联赛中');
       const token = await signSession(env.SESSION_SECRET, { role: 'player', entryId, exp: Date.now() + 12 * 3600000 });
       return response({ token, entryId }, request);
+    }
+    if (path === '/api/ice-hunt/results' && request.method === 'GET') {
+      const closesAt = await deadline(env, iceHuntGw);
+      if (!closesAt || !Number.isFinite(Date.parse(closesAt))) throw new ApiError(503, 'GW15 赛程尚未就绪');
+      if (Date.now() < Date.parse(closesAt)) throw new ApiError(409, '狩猎名单尚未公布');
+      const [choices, members] = await Promise.all([
+        db.prepare('SELECT entry_id, position FROM ice_hunt_choices WHERE gw=? ORDER BY entry_id')
+          .bind(iceHuntGw).all<{ entry_id: number; position: IceHuntPosition }>(),
+        roster(env),
+      ]);
+      const names = new Map(members.map(member => [member.entryId, member.teamName]));
+      return response({ choices: choices.results.map(({ entry_id, position }) => ({
+        entryId: entry_id, position, teamName: names.get(entry_id) ?? `FPL ID ${entry_id}`,
+      })) }, request);
     }
     if (path === '/api/ice-hunt' && ['GET', 'POST'].includes(request.method)) {
       const entryId = await playerSession(env, request);

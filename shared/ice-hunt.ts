@@ -8,6 +8,15 @@ export const iceHuntPositions = {
 } as const;
 
 export type IceHuntPosition = keyof typeof iceHuntPositions;
+export const iceHuntTargets = {
+  gk: { playerId: 529, name: 'Roefs', club: '桑德兰' },
+  def: { playerId: 34, name: 'Pau', club: '阿斯顿维拉' },
+  mid: { playerId: 430, name: 'Mount', club: '曼联' },
+  fwd: { playerId: 526, name: 'Solanke', club: '热刺' },
+} satisfies Record<IceHuntPosition, { playerId: number; name: string; club: string }>;
+
+export type IceHuntScores = Partial<Record<IceHuntPosition, number>>;
+export type IceHuntSelection = { position: IceHuntPosition; entryId: number; teamName: string };
 export type IceHuntChoice = { position: IceHuntPosition | null; eligible: boolean; deadline: string };
 
 export function isIceHuntPosition(value: unknown): value is IceHuntPosition {
