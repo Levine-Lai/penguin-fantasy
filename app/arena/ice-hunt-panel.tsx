@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { iceHuntGw, iceHuntPositions, type IceHuntChoice, type IceHuntPosition } from '../../shared/ice-hunt';
-import { chinaTime } from '../operations-client';
+import { iceHuntGw, iceHuntPositions, iceHuntTargets, type IceHuntChoice, type IceHuntPosition, type IceHuntScores, type IceHuntSelection } from '../../shared/ice-hunt';
+import { chinaTime, operationsFetch } from '../operations-client';
 import heading from '../components/section-heading.module.css';
 import frame from '../test/arena.module.css';
 import type { createDuelClient } from './duel-client';
@@ -16,14 +16,58 @@ const healthRewards = [
   { lead: '≥11 分', hp: 4 },
 ];
 
+const positions = Object.keys(iceHuntPositions) as IceHuntPosition[];
+const siteBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
+function IceHuntResults({ scores }: { scores?: IceHuntScores }) {
+  const [choices, setChoices] = useState<IceHuntSelection[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void operationsFetch<{ choices: IceHuntSelection[] }>('/ice-hunt/results').then(result => {
+      if (active) setChoices(result.choices);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  return <>
+    {failed ? <button type="button" className={frame.challengeButton} onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>
+      <strong>名单读取失败，重试</strong>
+    </button> : null}
+    <div className={`${styles.options} ${styles.results}`}>
+      {positions.map(position => {
+        const target = iceHuntTargets[position];
+        const selectors = choices?.filter(choice => choice.position === position);
+        const score = scores?.[position];
+        return <details key={position} className={`${layout.profile} ${styles.target}`}>
+          <summary aria-label={`${target.name} · 选择名单`}>
+            <span className={styles.positionCode}>{iceHuntPositions[position].name} {position.toUpperCase()}</span>
+            {/* The assets are pre-sized WebP files, served unchanged in both static exports. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${siteBasePath}/assets/ice-hunt/${position}.webp`} alt="" width={440} height={460} />
+            <strong>{target.name}</strong>
+            <small>{target.club} · {score === undefined ? '— 分' : `${score} 分`}</small>
+            <span className={styles.rosterLabel}>选择名单{selectors ? ` · ${selectors.length} 人` : ''}</span>
+          </summary>
+          {selectors?.length ? <ul aria-label={`${target.name} 的选择名单`}>
+            {selectors.map(player => <li key={player.entryId}>{player.teamName}</li>)}
+          </ul> : <p>{selectors ? '无人选择' : failed ? '名单暂不可用' : '读取中…'}</p>}
+        </details>;
+      })}
+    </div>
+  </>;
+}
+
 type Props = {
   assets: CSSProperties;
   client: ReturnType<typeof createDuelClient> | null;
   deadline: string;
   now: number;
+  scores?: IceHuntScores;
 };
 
-export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
+export default function IceHuntPanel({ assets, client, deadline, now, scores }: Props) {
   const [choice, setChoice] = useState<IceHuntChoice | null>(null);
   const [draft, setDraft] = useState<IceHuntPosition | null>(null);
   const [error, setError] = useState('');
@@ -68,8 +112,8 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
     <p className={styles.ruleText}>您可根据您的偏好，任意选择一个位置的“猎物”，作为捕猎的对象，本轮GW15会按照你实际选择的队长（自己的队长不需要符合您选择的位置，您可以选择任意球员作为队长）领先“猎物”的分差计算加血数量，目前给出的是部分符合“猎物”本赛季表现的线索，截止时间后会公布对应位置的“猎物”名单。同分或低于“猎物”的分数不加血。</p>
     {!closed ? <p className={styles.ruleText}>截止前可反复修改，以最后一次保存为准。</p> : null}
     <form onSubmit={save}>
-      <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
-        {(Object.keys(iceHuntPositions) as IceHuntPosition[]).map(position => {
+      {closed ? <IceHuntResults scores={scores} /> : <fieldset aria-label="挑战位置" disabled={!choice?.eligible || closed || saving} className={styles.options}>
+        {positions.map(position => {
           const option = iceHuntPositions[position];
           return <label key={position} className={`${layout.profile} ${styles.option}`}>
             <input type="radio" name="ice-hunt-position" value={position} checked={(closed ? choice?.position : draft) === position} onChange={() => { setDraft(position); setError(''); }} />
@@ -77,7 +121,7 @@ export default function IceHuntPanel({ assets, client, deadline, now }: Props) {
             <small>{option.criteria}</small>
           </label>;
         })}
-      </fieldset>
+      </fieldset>}
       <div className={styles.actions}>
         {choice?.position ? <p role="status">{closed ? '最终选择' : '已保存'} · {iceHuntPositions[choice.position].name}</p>
           : closed ? (choice ? <p>本轮未选择</p> : null)

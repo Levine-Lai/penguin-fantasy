@@ -13,15 +13,20 @@ for (const width of [320, 375, 390, 768, 1440]) {
     await page.addInitScript(id => localStorage.setItem('penguin-fantasy:player-id:v1', String(id)), entryId);
     let position: string | null = null;
     const arena = { gw: 15, open: true, deadline };
+    const history = { ...snapshot.history, snapshots: [...snapshot.history.snapshots, {
+      gw: 15, ready: true, deadlineTime: deadline, deadlineHasPassed: true, teams: [],
+      iceHuntScores: { gk: 0, def: 6 },
+    }] };
     await page.route('https://penguin-fantasy.pages.dev/api/**', async route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/ice-hunt' && route.request().method() === 'POST') {
         position = route.request().postDataJSON().position;
         if (position === 'def') return route.fulfill({ status: 503, json: { error: 'temporary outage' } });
       }
-      const json = path === '/api/league' ? snapshot.league : path === '/api/history' ? snapshot.history
+      const json = path === '/api/league' ? snapshot.league : path === '/api/history' ? history
         : path === '/api/player/session' ? { token: 'test-only' }
         : path === '/api/ice-hunt' ? { position, eligible: true, deadline }
+        : path === '/api/ice-hunt/results' ? { choices: [{ position: 'def', entryId, teamName: '选择 Pau 的队伍' }] }
         : path === '/api/duels/mine' ? { entryId, gw: 15, arena, remaining: 5, submitted: false }
         : { arena, members: snapshot.league.teams, results: [], duels: [], announcements: [] };
       await route.fulfill({ json });
@@ -53,8 +58,19 @@ for (const width of [320, 375, 390, 768, 1440]) {
     await page.clock.setFixedTime(closesAt);
     await page.reload();
     await expect(panel.getByRole('status')).toHaveText('最终选择 · 后卫');
-    await expect(panel.getByRole('radio', { name: /后卫/ })).toBeChecked();
-    await expect(panel.getByRole('radio', { name: /门将/ })).toBeDisabled();
+    await expect(panel.getByRole('radio')).toHaveCount(0);
+    const pau = panel.locator('details').filter({ hasText: 'Pau' });
+    await expect(pau).toContainText('阿斯顿维拉 · 6 分');
+    await expect(panel.locator('details').filter({ hasText: 'Roefs' })).toContainText('桑德兰 · 0 分');
+    await expect(panel.locator('details').filter({ hasText: 'Mount' })).toContainText('曼联 · — 分');
+    await expect(pau.getByText('选择 Pau 的队伍')).toBeHidden();
+    await pau.locator('summary').click();
+    await expect(pau.getByRole('listitem')).toHaveText('选择 Pau 的队伍');
+    await expect(pau.getByText('选择名单 · 1 人')).toBeVisible();
+    await expect.poll(() => panel.locator('summary img').evaluateAll(imgs =>
+      imgs.length === 4 && imgs.every(img => img instanceof HTMLImageElement && img.naturalWidth > 0)
+    )).toBe(true);
+    await panel.screenshot({ path: `test-results/ice-hunt-reveal-${width}.png` });
     await expect(save).toHaveCount(0);
   });
 }
