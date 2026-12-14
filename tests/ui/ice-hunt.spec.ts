@@ -14,7 +14,10 @@ for (const width of [320, 375, 390, 768, 1440]) {
     let position: string | null = null;
     const arena = { gw: 15, open: true, deadline };
     const history = { ...snapshot.history, snapshots: [...snapshot.history.snapshots, {
-      gw: 15, ready: true, deadlineTime: deadline, deadlineHasPassed: true, teams: [],
+      gw: 15, ready: true, deadlineTime: deadline, deadlineHasPassed: true, teams: [
+        { entryId, captainName: '原选队长', scoringCaptainName: '替补队长', usedViceCaptain: true, captainPoints: 10, captainStatus: 'finished' },
+        { entryId: -1, captainName: '同分队长', captainPoints: 6, captainStatus: 'finished' },
+      ],
       iceHuntScores: { gk: 0, def: 6 },
     }] };
     await page.route('https://penguin-fantasy.pages.dev/api/**', async route => {
@@ -26,7 +29,11 @@ for (const width of [320, 375, 390, 768, 1440]) {
       const json = path === '/api/league' ? snapshot.league : path === '/api/history' ? history
         : path === '/api/player/session' ? { token: 'test-only' }
         : path === '/api/ice-hunt' ? { position, eligible: true, deadline }
-        : path === '/api/ice-hunt/results' ? { choices: [{ position: 'def', entryId, teamName: '选择 Pau 的队伍' }] }
+        : path === '/api/ice-hunt/results' ? { choices: [
+          { position: 'def', entryId, teamName: '选择 Pau 的队伍' },
+          { position: 'def', entryId: -1, teamName: '超长队伍名ABCDEFGHIJKLMNOPQRSTUVWXYZ' },
+          { position: 'def', entryId: -2, teamName: '等待队长的队伍' },
+        ] }
         : path === '/api/duels/mine' ? { entryId, gw: 15, arena, remaining: 5, submitted: false }
         : { arena, members: snapshot.league.teams, results: [], duels: [], announcements: [] };
       await route.fulfill({ json });
@@ -59,15 +66,22 @@ for (const width of [320, 375, 390, 768, 1440]) {
     await page.reload();
     await expect(panel.getByRole('status')).toHaveText('最终选择 · 后卫');
     await expect(panel.getByRole('radio')).toHaveCount(0);
-    const pau = panel.locator('details').filter({ hasText: 'Pau' });
+    const pau = panel.getByRole('button', { name: 'Pau · 选择名单' });
     await expect(pau).toContainText('阿斯顿维拉 · 6 分');
-    await expect(panel.locator('details').filter({ hasText: 'Roefs' })).toContainText('桑德兰 · 0 分');
-    await expect(panel.locator('details').filter({ hasText: 'Mount' })).toContainText('曼联 · — 分');
-    await expect(pau.getByText('选择 Pau 的队伍')).toBeHidden();
-    await pau.locator('summary').click();
-    await expect(pau.getByRole('listitem')).toHaveText('选择 Pau 的队伍');
-    await expect(pau.getByText('选择名单 · 1 人')).toBeVisible();
-    await expect.poll(() => panel.locator('summary img').evaluateAll(imgs =>
+    await expect(panel.getByRole('button', { name: 'Roefs · 选择名单' })).toContainText('桑德兰 · 0 分');
+    await expect(panel.getByRole('button', { name: 'Mount · 选择名单' })).toContainText('曼联 · — 分');
+    const roster = panel.getByRole('region', { name: 'Pau 的选择名单' });
+    await expect(roster).toHaveCount(0);
+    await pau.click();
+    const rows = roster.getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText('C 原选队长');
+    await expect(rows.first()).toContainText('V 替补队长');
+    await expect(rows.first()).toContainText('预计 +2 血');
+    await expect(rows.nth(1)).toContainText('预计 0 血');
+    await expect(rows.nth(2)).toContainText('待计分');
+    expect(await rows.nth(1).evaluate(row => row.scrollWidth <= row.clientWidth)).toBe(true);
+    await expect.poll(() => panel.locator('button img').evaluateAll(imgs =>
       imgs.length === 4 && imgs.every(img => img instanceof HTMLImageElement && img.naturalWidth > 0)
     )).toBe(true);
     await panel.screenshot({ path: `test-results/ice-hunt-reveal-${width}.png` });
