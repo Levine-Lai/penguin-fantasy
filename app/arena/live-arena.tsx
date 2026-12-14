@@ -6,8 +6,7 @@ import { createDuelClient, UncertainSubmission, type PlayerSession } from './due
 import frame from '../test/arena.module.css';
 import styles from './live-arena.module.css';
 import heading from '../components/section-heading.module.css';
-import IceHuntPanel from './ice-hunt-panel';
-import type { IceHuntScores } from '../../shared/ice-hunt';
+import IceHuntPanel, { type HuntRound } from './ice-hunt-panel';
 import ResurrectionPanel, { type ResurrectionCaptain } from './resurrection-panel';
 
 type DuelCaptainRound = { gw: number; points: number; status?: 'not_started' | 'playing' | 'finished'; usedViceCaptain?: boolean };
@@ -38,7 +37,7 @@ function DuelHealth({ hp }: { hp: number | undefined }) {
 
 export default function LiveArena({ player, players, showResurrection, resurrectionCaptains, iceHunt }: {
   player: DuelPlayer | null; players: DuelPlayer[]; showResurrection: boolean; resurrectionCaptains: ReadonlyMap<number, ResurrectionCaptain>;
-  iceHunt?: { deadline: string; now: number; scores?: IceHuntScores };
+  iceHunt?: { deadline: string; now: number; round?: HuntRound };
 }) {
   const [community, setCommunity] = useState<Community | null>(null);
   const [session, setSession] = useState<PlayerSession | null>(null);
