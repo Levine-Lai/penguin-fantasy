@@ -892,3 +892,30 @@ test('GW15 daily snapshot publishes official hunt points for started fixtures', 
     assert.equal(round.officialFinalized, false);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('GW15 hunt bonuses apply once with regular blood when the official round is final', async () => {
+  const { db, env } = await setup();
+  const { playerHealth } = await import('../shared/player-health.ts');
+  await db.prepare("INSERT INTO ice_hunt_choices(gw,entry_id,position) VALUES (15,1,'gk'),(15,2,'gk'),(15,3,'mid')").run();
+  const draft = {
+    gw: 15, finished: true, officialFinalized: false, iceHuntScores: { gk: 0, mid: 2 },
+    teams: [
+      { entryId: 1, captainName: 'A', captainPoints: 3 },
+      { entryId: 2, captainName: 'B', captainPoints: 0 },
+      { entryId: 3, captainName: 'C', captainPoints: 13 },
+    ],
+  };
+  const provisional = await commitRound(env, draft, 0);
+  assert.equal(provisional.iceHuntLife, undefined);
+  assert.equal(playerHealth([provisional], 1).hp, 1);
+  const final = { ...draft, officialFinalized: true };
+  const settled = await commitRound(env, final, 1);
+  assert.deepEqual(settled.iceHuntLife, { 1: 2, 2: 0, 3: 4 });
+  assert.equal(playerHealth([settled], 1).hp, 2);
+  assert.equal(playerHealth([settled], 2).hp, 0);
+  assert.equal(playerHealth([settled], 3).hp, 6);
+  await commitRound(env, final, 2);
+  assert.equal(playerHealth(await publishedHistory(env), 1).hp, 2);
+  const priorElimination = { gw: 14, finished: true, officialFinalized: true, teams: [{ entryId: 3, captainPoints: 1 }] };
+  assert.equal(playerHealth([priorElimination, settled], 3).hp, 0);
+});

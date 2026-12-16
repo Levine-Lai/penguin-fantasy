@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { iceHuntGw, iceHuntPositions, iceHuntTargets, type IceHuntChoice, type IceHuntPosition, type IceHuntScores, type IceHuntSelection } from '../../shared/ice-hunt';
+import { iceHuntBonus, iceHuntGw, iceHuntRewards, iceHuntPositions, iceHuntTargets, type IceHuntChoice, type IceHuntLife, type IceHuntPosition, type IceHuntScores, type IceHuntSelection } from '../../shared/ice-hunt';
 import { chinaTime, operationsFetch } from '../operations-client';
 import heading from '../components/section-heading.module.css';
 import frame from '../test/arena.module.css';
@@ -9,18 +9,12 @@ import type { createDuelClient } from './duel-client';
 import layout from './live-arena.module.css';
 import styles from './ice-hunt-panel.module.css';
 
-const healthRewards = [
-  { lead: '1–2 分', hp: 1, minimumLead: 1 },
-  { lead: '3–5 分', hp: 2, minimumLead: 3 },
-  { lead: '6–10 分', hp: 3, minimumLead: 6 },
-  { lead: '≥11 分', hp: 4, minimumLead: 11 },
-];
-
 const positions = Object.keys(iceHuntPositions) as IceHuntPosition[];
 const siteBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 export type HuntRound = {
   iceHuntScores?: IceHuntScores;
+  iceHuntLife?: IceHuntLife;
   officialFinalized?: boolean;
   teams: Array<{
     entryId: number;
@@ -83,8 +77,9 @@ function IceHuntResults({ round }: { round?: HuntRound }) {
           const team = captains.get(player.entryId);
           const captain = team?.captainName;
           const pointsReady = Boolean(captain) && team?.captainStatus !== 'not_started' && Number.isFinite(team?.captainPoints);
-          const lead = pointsReady && targetPoints !== undefined && team ? team.captainPoints - targetPoints : null;
-          const hp = lead === null ? null : healthRewards.reduce((gain, tier) => lead >= tier.minimumLead ? tier.hp : gain, 0);
+          const hp = round?.officialFinalized
+            ? round.iceHuntLife?.[player.entryId] ?? null
+            : !pointsReady || !team || targetPoints === undefined ? null : iceHuntBonus(team.captainPoints, targetPoints);
           return <li key={player.entryId}>
             <strong>{player.teamName}</strong>
             <span className={styles.rosterCaptain}>
@@ -93,7 +88,7 @@ function IceHuntResults({ round }: { round?: HuntRound }) {
               {pointsReady ? <span>{team?.captainPoints} 分</span> : null}
             </span>
             <span className={hp !== null && hp > 0 ? styles.gain : styles.pending}>
-              {hp === null ? '待计分' : `${round?.officialFinalized ? '' : '预计 '}${hp > 0 ? '+' : ''}${hp} 血`}
+              {hp === null ? (round?.officialFinalized ? '待入账' : '待计分') : `${round?.officialFinalized ? '' : '预计 '}${hp > 0 ? '+' : ''}${hp} 血`}
             </span>
           </li>;
         })}
@@ -178,7 +173,7 @@ export default function IceHuntPanel({ assets, client, deadline, now, round }: P
     </form>
     <div className={styles.rewards}>
       <ul aria-label="加血规则">
-        {healthRewards.map(({ lead, hp }) => <li key={hp}><span>{lead}</span><strong>+{hp} 血</strong></li>)}
+        {iceHuntRewards.map(({ lead, hp }) => <li key={hp}><span>{lead}</span><strong>+{hp} 血</strong></li>)}
       </ul>
     </div>
   </section>;

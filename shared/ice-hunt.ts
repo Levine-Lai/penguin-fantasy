@@ -15,6 +15,19 @@ export const iceHuntTargets = {
   fwd: { playerId: 526, name: 'Solanke', club: '热刺' },
 } satisfies Record<IceHuntPosition, { playerId: number; name: string; club: string }>;
 
+export const iceHuntRewards = [
+  { lead: '1–2 分', hp: 1, minimumLead: 1 },
+  { lead: '3–5 分', hp: 2, minimumLead: 3 },
+  { lead: '6–10 分', hp: 3, minimumLead: 6 },
+  { lead: '≥11 分', hp: 4, minimumLead: 11 },
+];
+
+export function iceHuntBonus(captainPoints: number, targetPoints: number): number {
+  const lead = captainPoints - targetPoints;
+  return iceHuntRewards.reduce((gain, tier) => lead >= tier.minimumLead ? tier.hp : gain, 0);
+}
+
+export type IceHuntLife = Record<number, number>;
 export type IceHuntScores = Partial<Record<IceHuntPosition, number>>;
 export type IceHuntSelection = { position: IceHuntPosition; entryId: number; teamName: string };
 export type IceHuntChoice = { position: IceHuntPosition | null; eligible: boolean; deadline: string };

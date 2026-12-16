@@ -1,3 +1,4 @@
+import { iceHuntGw, type IceHuntLife } from './ice-hunt.ts';
 import { resurrectionLife, type ResurrectionResult } from './resurrection.ts';
 
 export type HealthRound = {
@@ -5,6 +6,7 @@ export type HealthRound = {
   teams: Array<{ entryId: number; captainPoints: number; captainName?: string | null; captainPickRate?: number | null }>;
   duelResults?: Array<{ id: string; challenger_id: number; target_id: number; challenger_delta: number | null; target_delta: number | null; settled_at: string | null }>;
   resurrection?: ResurrectionResult;
+  iceHuntLife?: IceHuntLife;
 };
 
 // Apply each round atomically. Only a finalized GW12 resurrection can revive
@@ -33,7 +35,8 @@ export function playerHealth(history: HealthRound[], entryId: number, removed: R
       : round.gw <= 34 ? team.captainPoints >= 10 ? 1 : team.captainPoints <= 3 ? -1 : 0 : 0;
     const duel = round.duelResults?.find(row => row.settled_at && !removed.has(row.id) && (row.challenger_id === entryId || row.target_id === entryId));
     const delta = duel ? (duel.challenger_id === entryId ? duel.challenger_delta : duel.target_delta) ?? 0 : 0;
-    hp = Math.max(0, hp + regular + delta);
+    const hunt = round.gw === iceHuntGw ? round.iceHuntLife?.[entryId] ?? 0 : 0;
+    hp = Math.max(0, hp + regular + delta + hunt);
     if (round.gw >= 9 && hp === 0) eliminatedGw = round.gw;
   }
   return { hp, eliminated: hp === 0, eliminatedGw };
