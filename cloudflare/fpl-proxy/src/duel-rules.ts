@@ -1,3 +1,5 @@
+import { iceHuntFollowUpGw } from '../../../shared/ice-hunt.ts';
+import { resurrectionGw } from '../../../shared/resurrection.ts';
 import type { OpsEnv } from './operations.ts';
 import { selectResurrection } from './resurrection.ts';
 
@@ -60,8 +62,8 @@ export async function selectRound(env: OpsEnv, gw: number, now = Date.now()): Pr
   const picks = await env.FPL_CACHE.get<{ checkedEntryIds: number[]; picksByEntry: Record<string, { captainId: number } | null> }>(`picks:gw:${gw}`, 'json');
   if (!picks) return false;
   const rows = await db.prepare('SELECT challenger_id,target_id FROM duels WHERE gw=? AND deleted_at IS NULL').bind(gw).all<{ challenger_id: number; target_id: number }>();
-  const resurrection = gw === 13 ? await selectResurrection(env, now) : null;
-  const groupLimit = resurrection?.status === 'selected' ? Number.MAX_SAFE_INTEGER : 5;
+  const resurrection = gw === resurrectionGw + 1 ? await selectResurrection(env, now) : null;
+  const groupLimit = gw === iceHuntFollowUpGw || resurrection?.status === 'selected' ? null : 5;
   const checked = new Set(picks.checkedEntryIds);
   if (!rows.results.every(row => checked.has(row.challenger_id) && checked.has(row.target_id))) return false;
   // Selection and the one-time marker share a transaction. SQL ranks the current active rows,
@@ -78,7 +80,7 @@ export async function selectRound(env: OpsEnv, gw: number, now = Date.now()): Pr
     ) UPDATE duels SET selection_status=(SELECT CASE
       WHEN left_id IS NULL OR right_id IS NULL THEN 'missing_captain'
       WHEN left_id=right_id THEN 'same_captain'
-      WHEN position<=? THEN 'selected' ELSE 'overflow' END FROM ranked WHERE ranked.id=duels.id)
+      WHEN position<=COALESCE(?,position) THEN 'selected' ELSE 'overflow' END FROM ranked WHERE ranked.id=duels.id)
     WHERE gw=? AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM duel_selections WHERE gw=?)`)
       .bind(JSON.stringify(picks.picksByEntry), JSON.stringify(picks.picksByEntry), gw, groupLimit, gw, gw),
     db.prepare('INSERT OR IGNORE INTO duel_selections(gw,selected_at) VALUES (?,?)').bind(gw, new Date(now).toISOString()),

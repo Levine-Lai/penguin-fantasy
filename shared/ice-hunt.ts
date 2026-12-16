@@ -1,4 +1,5 @@
 export const iceHuntGw = 15;
+export const iceHuntFollowUpGw = iceHuntGw + 1;
 
 export const iceHuntPositions = {
   gk: { name: '门将', criteria: '下半区球队主力' },

@@ -86,5 +86,13 @@ for (const width of [320, 375, 390, 768, 1440]) {
     )).toBe(true);
     await panel.screenshot({ path: `test-results/ice-hunt-reveal-${width}.png` });
     await expect(save).toHaveCount(0);
+    const nextDeadline = snapshot.history.deadlines.find((event: { gw: number }) => event.gw === 16).deadlineTime;
+    const opensAt = Date.parse(nextDeadline) - 12 * 3600000;
+    await page.clock.setFixedTime(opensAt - 1);
+    await page.reload();
+    await expect(panel.getByRole('button', { name: 'Pau · 选择名单' })).toBeVisible();
+    await page.clock.setFixedTime(opensAt);
+    await page.reload();
+    await expect(panel).toHaveCount(0);
   });
 }

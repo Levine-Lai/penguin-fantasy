@@ -9,7 +9,7 @@ import heading from "./components/section-heading.module.css";
 import ledger from "./components/leaderboard.module.css";
 import LiveArena from './arena/live-arena';
 import { playerHealth } from '../shared/player-health';
-import { iceHuntGw, type IceHuntLife, type IceHuntScores } from '../shared/ice-hunt';
+import { iceHuntFollowUpGw, iceHuntGw, type IceHuntLife, type IceHuntScores } from '../shared/ice-hunt';
 import { resurrectionLife, type ResurrectionResult } from '../shared/resurrection';
 import { loadCommunity, recordPlayerLogin, type Community, type PublishedDuel } from './operations-client';
 
@@ -738,7 +738,9 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
     return hasStarted ? Math.max(latestGw, event.gw) : latestGw;
   }, 0);
   const currentTrialGw = isArenaPreview ? 9 : latestStartedGw;
-  const iceHuntDeadline = isHydrated && (currentTrialGw === iceHuntGw - 1 || currentTrialGw === iceHuntGw)
+  const nextHuntDeadline = deadlineSchedule.find(event => event.gw === iceHuntFollowUpGw)?.deadlineTime;
+  const huntFollowUpOpensAt = nextHuntDeadline ? Date.parse(nextHuntDeadline) - 12 * 3600000 : Infinity;
+  const iceHuntDeadline = isHydrated && currentTime < huntFollowUpOpensAt && (currentTrialGw === iceHuntGw - 1 || currentTrialGw === iceHuntGw)
     ? deadlineSchedule.find(event => event.gw === iceHuntGw)?.deadlineTime : undefined;
   const currentTrialLabel = isArenaPreview ? "GW 9" : latestStartedGw > 0 ? `GW ${latestStartedGw}` : "见习者集结";
   const pendingLoginTeam = pendingEntryId === null ? null : leagueTeams.find((team) => team.entryId === pendingEntryId) ?? null;

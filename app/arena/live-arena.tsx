@@ -6,6 +6,7 @@ import { createDuelClient, UncertainSubmission, type PlayerSession } from './due
 import frame from '../test/arena.module.css';
 import styles from './live-arena.module.css';
 import heading from '../components/section-heading.module.css';
+import { iceHuntFollowUpGw } from '../../shared/ice-hunt';
 import IceHuntPanel, { type HuntRound } from './ice-hunt-panel';
 import ResurrectionPanel, { type ResurrectionCaptain } from './resurrection-panel';
 
@@ -282,7 +283,7 @@ export default function LiveArena({ player, players, showResurrection, resurrect
   };
   const selectionHealth = (hp: number) => <span className={styles.selectionHealth} aria-label={`血量 ${hp}`}><b>{hp}</b><span aria-hidden="true">{Array.from({ length: hp }, (_, index) => <i className="blood-drop" key={index} />)}</span></span>;
   return <div className={frame.preview}>
-    {iceHunt ? <IceHuntPanel key={identity ?? 'guest'} {...iceHunt} client={client} assets={assets} /> : null}
+    {iceHunt && !(round?.gw === iceHuntFollowUpGw && !closed) ? <IceHuntPanel key={identity ?? 'guest'} {...iceHunt} client={client} assets={assets} /> : null}
     {showResurrection ? <ResurrectionPanel player={player} players={players} community={community} client={client} onRegistered={reload} assets={assets} captains={resurrectionCaptains} /> : null}
     <section className={`${frame.arena} ${styles.panel}`} style={assets} aria-label="正式决斗">
       <header className={`${heading.heading} ${styles.header}`}>

@@ -153,3 +153,20 @@ test('GW13 accepts more than five different-captain groups while keeping same-ca
   for (const gw of [9, 10, 11, 14]) assert.equal(await submitDuel(db, gw, 3, 20), true);
   assert.equal(await submitDuel(db, 15, 3, 20), false);
 });
+
+test('GW16 admits all distinct-captain pairs while GW17 resumes the five-group cap', async () => {
+  const { env, cache, db } = await setup();
+  const events = cache.get('fpl:bootstrap').value.events;
+  events.push({ id: 16, deadline_time: '2026-12-19T11:00:00Z' }, { id: 17, deadline_time: '2026-12-26T11:00:00Z' });
+  const ids = Array.from({ length: 16 }, (_, index) => index + 1);
+  const picksByEntry = Object.fromEntries(ids.map(id => [id, { captainId: id === 2 ? 1 : id }]));
+  for (const gw of [16, 17]) {
+    cache.set(`picks:gw:${gw}`, { checkedEntryIds: ids, picksByEntry });
+    for (let index = 0; index < 8; index++) {
+      assert.equal(await submitDuel(db, gw, ids[index * 2], ids[index * 2 + 1]), true);
+    }
+    assert.equal(await selectRound(env, gw, Date.parse('2026-12-27T01:00:00Z')), true);
+    const statuses = (await db.prepare('SELECT selection_status FROM duels WHERE gw=? ORDER BY rowid').bind(gw).all()).results.map(row => row.selection_status);
+    assert.deepEqual(statuses, gw === 16 ? ['same_captain', ...Array(7).fill('selected')] : ['same_captain', ...Array(5).fill('selected'), 'overflow', 'overflow']);
+  }
+});
