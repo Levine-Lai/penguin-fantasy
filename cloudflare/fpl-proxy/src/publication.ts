@@ -1,5 +1,6 @@
 import { selectRound } from './duel-rules.ts';
 import type { Duel, OpsEnv, OpsStatement, Snapshot } from './operations.ts';
+import { iceHuntBonus, iceHuntGw, type IceHuntLife, type IceHuntPosition } from '../../../shared/ice-hunt.ts';
 import { playerHealth } from '../../../shared/player-health.ts';
 import { selectResurrection, settleResurrection } from './resurrection.ts';
 
@@ -54,7 +55,21 @@ export async function commitRound(env: OpsEnv, snapshot: Snapshot, expectedRevis
       .bind(settled.settled_at, left, right, delta, -delta, row.id, snapshot.gw, expectedRevision));
   }
   const resurrection = snapshot.gw === 12 ? settleResurrection(await selectResurrection(env), snapshot) : undefined;
-  const published = { ...snapshot, ...(resurrection ? { resurrection } : {}), duelResults: results, publicationRevision: expectedRevision + 1 };
+  let iceHuntLife: IceHuntLife | undefined;
+  if (snapshot.gw === iceHuntGw && snapshot.finished && snapshot.officialFinalized && snapshot.iceHuntScores) {
+    const choices = await db.prepare('SELECT entry_id, position FROM ice_hunt_choices WHERE gw=?')
+      .bind(iceHuntGw).all<{ entry_id: number; position: IceHuntPosition }>();
+    const teams = new Map(snapshot.teams.map(team => [team.entryId, team]));
+    iceHuntLife = {};
+    for (const { entry_id, position } of choices.results) {
+      const team = teams.get(entry_id);
+      const target = snapshot.iceHuntScores[position];
+      if (team && team.captainName !== null && Number.isFinite(team.captainPoints) && target !== undefined) {
+        iceHuntLife[entry_id] = iceHuntBonus(team.captainPoints, target);
+      }
+    }
+  }
+  const published = { ...snapshot, ...(iceHuntLife ? { iceHuntLife } : {}), ...(resurrection ? { resurrection } : {}), duelResults: results, publicationRevision: expectedRevision + 1 };
   if (snapshot.finished && snapshot.officialFinalized && snapshot.gw >= 9) {
     const removedRows = (await db.prepare('SELECT id FROM duels WHERE deleted_at IS NOT NULL').all<{ id: string }>()).results;
     const removed = new Set(removedRows.map(row => row.id));

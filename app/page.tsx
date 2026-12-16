@@ -9,7 +9,7 @@ import heading from "./components/section-heading.module.css";
 import ledger from "./components/leaderboard.module.css";
 import LiveArena from './arena/live-arena';
 import { playerHealth } from '../shared/player-health';
-import { iceHuntGw, type IceHuntScores } from '../shared/ice-hunt';
+import { iceHuntGw, type IceHuntLife, type IceHuntScores } from '../shared/ice-hunt';
 import { resurrectionLife, type ResurrectionResult } from '../shared/resurrection';
 import { loadCommunity, recordPlayerLogin, type Community, type PublishedDuel } from './operations-client';
 
@@ -38,6 +38,7 @@ type GwSnapshot = {
   duelResults?: PublishedDuel[];
   resurrection?: ResurrectionResult;
   iceHuntScores?: IceHuntScores;
+  iceHuntLife?: IceHuntLife;
   ready: boolean;
   gw: number;
   deadlineTime: string;
@@ -672,6 +673,7 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
           points: result.captainPoints,
           life,
           resurrectionLife: special ?? undefined,
+          iceHuntLife: eliminatedBeforeRound ? undefined : snapshot.iceHuntLife?.[team.entryId],
           duelLife: duel ? (duel.challenger_id === team.entryId ? duel.challenger_delta : duel.target_delta) ?? 0 : undefined,
           status: result.captainStatus,
           usedViceCaptain: result.usedViceCaptain,

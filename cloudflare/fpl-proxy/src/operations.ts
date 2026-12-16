@@ -1,7 +1,7 @@
 import { arenaWindow, selectRound, usedChallengeSql, usesChallenge } from './duel-rules.ts';
 import { commitRound, publicationRevision, publishedHistory, publishedRound } from './publication.ts';
 import { playerHealth } from '../../../shared/player-health.ts';
-import { iceHuntGw, isIceHuntPosition, type IceHuntPosition } from '../../../shared/ice-hunt.ts';
+import { iceHuntGw, isIceHuntPosition, type IceHuntPosition, type IceHuntScores, type IceHuntLife } from '../../../shared/ice-hunt.ts';
 import { resurrectionGw, type ResurrectionResult } from '../../../shared/resurrection.ts';
 import { registerResurrection, resurrectionLockSql, resurrectionState, selectResurrection } from './resurrection.ts';
 
@@ -25,7 +25,7 @@ export interface OpsEnv {
 type Member = { entryId: number; teamName: string };
 type Session = { role: 'admin' | 'player'; exp: number; entryId?: number; codeHash?: string };
 export type Duel = { id: string; gw: number; challenger_id: number; target_id: number; created_at: string; selection_status: 'pending' | 'selected' | 'same_captain' | 'overflow' | 'missing_captain'; deleted_at: string | null; settled_at: string | null; challenger_score: number | null; target_score: number | null; challenger_delta: number | null; target_delta: number | null };
-export type Snapshot = { gw: number; finished?: boolean; officialFinalized?: boolean; duelResults?: Duel[]; resurrection?: ResurrectionResult; publicationRevision?: number; teams: Array<{ entryId: number; captainPoints: number; captainPickRate?: number | null; scoringCaptainName?: string; captainName?: string | null }> };
+export type Snapshot = { gw: number; finished?: boolean; officialFinalized?: boolean; duelResults?: Duel[]; resurrection?: ResurrectionResult; publicationRevision?: number; iceHuntScores?: IceHuntScores; iceHuntLife?: IceHuntLife; teams: Array<{ entryId: number; captainPoints: number; captainPickRate?: number | null; scoringCaptainName?: string; captainName?: string | null }> };
 
 const canonicalOrigin = 'https://penguin-fantasy.pages.dev';
 const origins = new Set([canonicalOrigin, 'https://levine-lai.github.io', 'https://penguin-cup-2627.hazy-lemon-8599.chatgpt.site']);
