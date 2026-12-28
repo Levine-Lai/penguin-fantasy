@@ -1,3 +1,5 @@
+import { abyssGw } from '../../../shared/abyss-expedition.ts';
+import { selectAbyssGroups, settleAbyss } from './abyss-expedition.ts';
 import { selectRound } from './duel-rules.ts';
 import type { Duel, OpsEnv, OpsStatement, Snapshot } from './operations.ts';
 import { iceHuntBonus, iceHuntGw, type IceHuntLife, type IceHuntPosition } from '../../../shared/ice-hunt.ts';
@@ -43,8 +45,10 @@ export async function commitRound(env: OpsEnv, snapshot: Snapshot, expectedRevis
     const left = scores.get(row.challenger_id), right = scores.get(row.target_id);
     if (left === undefined || right === undefined) continue;
     const delta = Math.sign(left - right);
-    const changed = row.challenger_score !== left || row.target_score !== right || row.challenger_delta !== delta || row.target_delta !== -delta || !row.settled_at;
-    const settled = { ...row, settled_at: changed ? now : row.settled_at, challenger_score: left, target_score: right, challenger_delta: delta, target_delta: -delta };
+    const challengerDelta = snapshot.gw === abyssGw ? Math.max(0, delta) : delta;
+    const targetDelta = snapshot.gw === abyssGw ? Math.max(0, -delta) : -delta;
+    const changed = row.challenger_score !== left || row.target_score !== right || row.challenger_delta !== challengerDelta || row.target_delta !== targetDelta || !row.settled_at;
+    const settled = { ...row, settled_at: changed ? now : row.settled_at, challenger_score: left, target_score: right, challenger_delta: challengerDelta, target_delta: targetDelta };
     results.push(settled);
     if (!changed) continue;
     if (row.settled_at) statements.push(db.prepare(`INSERT INTO audit_log(id,action,target,detail,created_at)
@@ -52,9 +56,11 @@ export async function commitRound(env: OpsEnv, snapshot: Snapshot, expectedRevis
       .bind(crypto.randomUUID(), row.id, JSON.stringify({ before: [row.challenger_score, row.target_score], after: [left, right] }), now, snapshot.gw, expectedRevision, row.id));
     statements.push(db.prepare(`UPDATE duels SET settled_at=?,challenger_score=?,target_score=?,challenger_delta=?,target_delta=?
       WHERE id=? AND deleted_at IS NULL AND ${revisionGuard}`)
-      .bind(settled.settled_at, left, right, delta, -delta, row.id, snapshot.gw, expectedRevision));
+      .bind(settled.settled_at, left, right, challengerDelta, targetDelta, row.id, snapshot.gw, expectedRevision));
   }
   const resurrection = snapshot.gw === 12 ? settleResurrection(await selectResurrection(env), snapshot) : undefined;
+  const abyss = snapshot.gw === abyssGw ? await selectAbyssGroups(env) : null;
+  const abyssResult = abyss?.selection ? settleAbyss(abyss.selection, snapshot) : undefined;
   let iceHuntLife: IceHuntLife | undefined;
   if (snapshot.gw === iceHuntGw && snapshot.finished && snapshot.officialFinalized && snapshot.iceHuntScores) {
     const choices = await db.prepare('SELECT entry_id, position FROM ice_hunt_choices WHERE gw=?')
@@ -69,7 +75,7 @@ export async function commitRound(env: OpsEnv, snapshot: Snapshot, expectedRevis
       }
     }
   }
-  const published = { ...snapshot, ...(iceHuntLife ? { iceHuntLife } : {}), ...(resurrection ? { resurrection } : {}), duelResults: results, publicationRevision: expectedRevision + 1 };
+  const published = { ...snapshot, ...(iceHuntLife ? { iceHuntLife } : {}), ...(resurrection ? { resurrection } : {}), ...(abyssResult ? { abyssResult } : {}), duelResults: results, publicationRevision: expectedRevision + 1 };
   if (snapshot.finished && snapshot.officialFinalized && snapshot.gw >= 9) {
     const removedRows = (await db.prepare('SELECT id FROM duels WHERE deleted_at IS NOT NULL').all<{ id: string }>()).results;
     const removed = new Set(removedRows.map(row => row.id));

@@ -19,7 +19,7 @@ export const fallbackGwDeadlines: GwDeadline[] = [
   { gw: 15, deadlineTime: "2026-12-12T13:30:00Z" },
   { gw: 16, deadlineTime: "2026-12-19T13:30:00Z" },
   { gw: 17, deadlineTime: "2026-12-26T13:30:00Z" },
-  { gw: 18, deadlineTime: "2026-12-30T18:30:00Z" },
+  { gw: 18, deadlineTime: "2026-12-29T18:00:00Z" },
   { gw: 19, deadlineTime: "2027-01-02T13:30:00Z" },
   { gw: 20, deadlineTime: "2027-01-06T18:30:00Z" },
   { gw: 21, deadlineTime: "2027-01-16T13:30:00Z" },

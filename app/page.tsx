@@ -8,7 +8,8 @@ import InlineCaptainHistory, { type CaptainHistoryEntry } from "./components/cap
 import heading from "./components/section-heading.module.css";
 import ledger from "./components/leaderboard.module.css";
 import LiveArena from './arena/live-arena';
-import { playerHealth } from '../shared/player-health';
+import { abyssGw, abyssLife, type AbyssResult } from '../shared/abyss-expedition';
+import { captainLife, playerHealth } from '../shared/player-health';
 import { iceHuntFollowUpGw, iceHuntGw, type IceHuntLife, type IceHuntScores } from '../shared/ice-hunt';
 import { resurrectionLife, type ResurrectionResult } from '../shared/resurrection';
 import { loadCommunity, recordPlayerLogin, type Community, type PublishedDuel } from './operations-client';
@@ -37,6 +38,7 @@ type GwSnapshot = {
   officialFinalized?: boolean;
   duelResults?: PublishedDuel[];
   resurrection?: ResurrectionResult;
+  abyssResult?: AbyssResult;
   iceHuntScores?: IceHuntScores;
   iceHuntLife?: IceHuntLife;
   ready: boolean;
@@ -312,8 +314,6 @@ const stages: Array<{ id: StageId; roman: string; title: string; range: string; 
   },
 ];
 
-type StageInfo = (typeof stages)[number];
-
 const fallbackTeams: LeagueTeam[] = players.map((teamName, index) => ({ entryId: -(index + 1), teamName }));
 const featuredTeamOrder = new Map([
   ["SSU - Sakai Moka", 0],
@@ -326,26 +326,6 @@ function compareRankedPlayers(left: RankedPlayer, right: RankedPlayer): number {
     || left.captainRateTotal - right.captainRateTotal
     || (featuredTeamOrder.get(left.name) ?? Number.MAX_SAFE_INTEGER) - (featuredTeamOrder.get(right.name) ?? Number.MAX_SAFE_INTEGER)
     || left.name.localeCompare(right.name, "zh-CN");
-}
-
-function lifeEarned(points: number, rate: number | null): number {
-  if (points < 10) return 0;
-  return rate !== null && rate < 10 ? 2 : 1;
-}
-
-function stageForGw(gw: number): StageInfo | undefined {
-  return stages.find((item) => gw >= item.gwFrom && gw <= item.gwTo);
-}
-
-// Each chapter owns its own life rule: chapter I earns life from captain scores,
-// chapters II–IV follow /rules (captain ≥10 +1, captain ≤3 -1), chapter V is single
-// elimination. Duel-driven ±1/±2 needs the arena backend and is not counted yet.
-function lifeEarnedInStage(stage: StageInfo | undefined, points: number, rate: number | null): number {
-  if (!stage || stage.id === 5) return 0;
-  if (stage.id === 1) return lifeEarned(points, rate);
-  if (points >= 10) return 1;
-  if (points <= 3) return -1;
-  return 0;
 }
 
 const refreshRetryDelay = 5 * 60_000;
@@ -660,11 +640,12 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
       const history = gwSnapshots.flatMap<CaptainHistoryEntry>((snapshot) => {
         const result = snapshot.teams.find((entry) => entry.entryId === team.entryId);
         const special = resurrectionLife(healthRounds.find(round => round.gw === snapshot.gw)?.resurrection, team.entryId);
-        if (!result || (!result.captainName && special === null)) return [];
         const eliminatedBeforeRound = playerHealth(healthRounds.filter(round => round.gw < snapshot.gw), team.entryId, removed).eliminated;
+        const expedition = eliminatedBeforeRound && snapshot.finished && snapshot.officialFinalized ? abyssLife(snapshot.abyssResult, team.entryId) : null;
+        if (!result || (!result.captainName && special === null && expedition === null)) return [];
         const life = special !== null || (snapshot.gw >= 9 && (!snapshot.finished || !snapshot.officialFinalized)) || eliminatedBeforeRound || (result.captainStatus && result.captainStatus !== "finished" && result.captainPoints <= 3)
           ? 0
-          : lifeEarnedInStage(stageForGw(snapshot.gw), result.captainPoints, result.captainPickRate);
+          : captainLife(snapshot.gw, result.captainPoints, result.captainPickRate);
         const duel = (snapshot.duelResults?.filter(row => !community?.removedDuelIds?.includes(row.id)) ?? community?.results)?.find(duel => duel.gw === snapshot.gw && (duel.challenger_id === team.entryId || duel.target_id === team.entryId));
         return [{
           gw: snapshot.gw,
@@ -673,8 +654,12 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
           points: result.captainPoints,
           life,
           resurrectionLife: special ?? undefined,
+          abyssLife: expedition ?? undefined,
           iceHuntLife: eliminatedBeforeRound ? undefined : snapshot.iceHuntLife?.[team.entryId],
           duelLife: duel ? (duel.challenger_id === team.entryId ? duel.challenger_delta : duel.target_delta) ?? 0 : undefined,
+          duelLost: snapshot.gw === abyssGw && duel?.settled_at && duel.challenger_score != null && duel.target_score != null
+            ? duel.challenger_id === team.entryId ? duel.challenger_score < duel.target_score : duel.target_score < duel.challenger_score
+            : undefined,
           status: result.captainStatus,
           usedViceCaptain: result.usedViceCaptain,
         }];
@@ -742,6 +727,8 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
   const huntFollowUpOpensAt = nextHuntDeadline ? Date.parse(nextHuntDeadline) - 12 * 3600000 : Infinity;
   const iceHuntDeadline = isHydrated && currentTime < huntFollowUpOpensAt && (currentTrialGw === iceHuntGw - 1 || currentTrialGw === iceHuntGw)
     ? deadlineSchedule.find(event => event.gw === iceHuntGw)?.deadlineTime : undefined;
+  const abyssDeadline = isHydrated && currentTrialGw >= abyssGw - 1
+    ? deadlineSchedule.find(event => event.gw === abyssGw)?.deadlineTime : undefined;
   const currentTrialLabel = isArenaPreview ? "GW 9" : latestStartedGw > 0 ? `GW ${latestStartedGw}` : "见习者集结";
   const pendingLoginTeam = pendingEntryId === null ? null : leagueTeams.find((team) => team.entryId === pendingEntryId) ?? null;
 
@@ -845,7 +832,7 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
 
       <section className="league-hero"><div className="hero-inner"><div className="hero-copy"><span>THE FROZEN ABYSS · 2026–27</span><h1>冰渊王座<span>之战</span></h1><p className="hero-myth"><span>在世界尽头，有一片被遗忘的禁地——终焉冰海。这里没有四季，只有永恒的寒冬。传说远古巨龙陨落后，它的心脏化为了贯穿天地的巨大冰山，而它的鲜血流入深海，孕育出了无数深渊生灵。</span><span>冰山之上，是荣耀、力量与王权的象征；<br />深海之下，是黑暗、危险与未知的试炼。</span><span>千年以来，无数冒险者、骑士、法师、海妖与巨兽都曾踏入这片领域，只为寻找传说中的至高宝藏。据说，只有经历五重试炼、在冰山与深海之间活到最后的人，才能获得王座认可，成为新一代——</span><strong>冰渊之王</strong></p></div></div></section>
 
-      {!isArenaPreview && activeStage === 2 ? <div className="arena-home"><LiveArena player={myRanking} players={ranking} showResurrection={currentTrialGw < 13} resurrectionCaptains={resurrectionCaptains} iceHunt={iceHuntDeadline ? { deadline: iceHuntDeadline, now: currentTime, round: gwSnapshots.find(round => round.gw === iceHuntGw) } : undefined} /></div> : null}
+      {!isArenaPreview && activeStage === 2 ? <div className="arena-home"><LiveArena player={myRanking} players={ranking} showResurrection={currentTrialGw < 13} resurrectionCaptains={resurrectionCaptains} abyss={abyssDeadline ? { deadline: abyssDeadline, now: currentTime, round: gwSnapshots.find(round => round.gw === abyssGw) } : undefined} iceHunt={iceHuntDeadline ? { deadline: iceHuntDeadline, now: currentTime, round: gwSnapshots.find(round => round.gw === iceHuntGw) } : undefined} /></div> : null}
       {isArenaPreview && activeStage === 2 ? arenaPreview : <section className="boards">
         <article className={`panel ranking-panel ${ledger.ranking}`} id="ranking" style={rankingPanelAssets}>
           <header className={`${heading.heading} ${heading.pageHeading}`}><div><small>{stage.range} · {stage.title}</small><h2>积分与血量排行榜</h2></div></header>
