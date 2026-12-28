@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { captainLife } from "../shared/player-health.ts";
 
 const captainHistory = await readFile(new URL("../app/components/captain-history.tsx", import.meta.url), "utf8");
 
@@ -96,8 +97,8 @@ test("keeps the five-stage interaction and unified ranking contracts", async () 
   assert.match(page, /Array\.from\(\{ length: hp \}/);
   assert.match(page, /className="ranking-pagination"/);
   assert.match(page, /const pageSize = 20/);
-  assert.match(page, /function lifeEarned/);
-  assert.match(page, /rate !== null && rate < 10 \? 2 : 1/);
+  assert.equal(captainLife(1, 10, 9), 2);
+  assert.equal(captainLife(1, 10, 10), 1);
   assert.match(page, /right\.hp - left\.hp[\s\S]*right\.captainTotal - left\.captainTotal[\s\S]*left\.captainRateTotal - right\.captainRateTotal/);
   assert.match(page, /featuredTeamOrder\.get\(left\.name\)[\s\S]*featuredTeamOrder\.get\(right\.name\)/);
   assert.match(page, /captainRateTotal:\s*history\.reduce\(\(total, item\) => total \+ item\.rate, 0\)/);
@@ -171,9 +172,10 @@ test("keeps the five-stage interaction and unified ranking contracts", async () 
   assert.match(captainHistory, /尚无队长选择记录/);
   assert.match(page, /InlineCaptainHistory playerName=\{name\} history=\{history\} currentGwLabel=\{currentTrialLabel\} stage=\{stage\} hideCaptainGw=\{player.hp === 0 \? currentTrialGw : undefined\}/);
   assert.match(captainHistory, /history\.filter\(\(item\) => item\.gw >= stage\.gwFrom && item\.gw <= stage\.gwTo\)/);
-  assert.match(page, /lifeEarnedInStage\(stageForGw\(snapshot\.gw\), result\.captainPoints, result\.captainPickRate\)/);
-  assert.match(page, /if \(!stage \|\| stage\.id === 5\) return 0;/);
-  assert.match(page, /if \(points >= 10\) return 1;[\s\S]{0,40}if \(points <= 3\) return -1;/);
+  assert.match(page, /captainLife\(snapshot\.gw, result\.captainPoints, result\.captainPickRate\)/);
+  assert.equal(captainLife(35, 11, 10), 0);
+  assert.equal(captainLife(9, 10, 10), 1);
+  assert.equal(captainLife(9, 3, 10), -1);
   assert.match(page, /hp: lifeState\.hp/);
   assert.match(captainHistory, /history-chapter-summary/);
   assert.match(captainHistory, /本章节尚无队长选择记录/);

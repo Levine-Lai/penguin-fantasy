@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import styles from "./captain-history.module.css";
 
-export type CaptainHistoryEntry = { gw: number; captain: string; rate: number; points: number; life: number; duelLife?: number; resurrectionLife?: number; iceHuntLife?: number; status?: "not_started" | "playing" | "finished"; usedViceCaptain?: boolean };
+export type CaptainHistoryEntry = { gw: number; captain: string; rate: number; points: number; life: number; duelLife?: number; duelLost?: boolean; resurrectionLife?: number; abyssLife?: number; iceHuntLife?: number; status?: "not_started" | "playing" | "finished"; usedViceCaptain?: boolean };
 
 type HistoryStage = { gwFrom: number; gwTo: number; roman: string; title: string; range: string };
 
@@ -11,8 +11,8 @@ export default function InlineCaptainHistory({ playerName, history, currentGwLab
   // Chapter panels stay independent: chapter II never shows chapter I records,
   // while total life and captain totals keep ranking players across all chapters.
   const chapterHistory = history.filter((item) => item.gw >= stage.gwFrom && item.gw <= stage.gwTo);
-  const chapterLife = chapterHistory.reduce((total, item) => total + item.life + (item.duelLife ?? 0) + (item.resurrectionLife ?? 0) + (item.iceHuntLife ?? 0), 0);
-  const visibleHistory = chapterHistory.filter((item) => item.gw !== hideCaptainGw || item.duelLife !== undefined || item.resurrectionLife !== undefined || item.iceHuntLife !== undefined);
+  const chapterLife = chapterHistory.reduce((total, item) => total + item.life + (item.duelLife ?? 0) + (item.resurrectionLife ?? 0) + (item.abyssLife ?? 0) + (item.iceHuntLife ?? 0), 0);
+  const visibleHistory = chapterHistory.filter((item) => item.gw !== hideCaptainGw || item.duelLife !== undefined || item.resurrectionLife !== undefined || item.abyssLife !== undefined || item.iceHuntLife !== undefined);
 
   return (
     <section className={`rank-history ${styles.history}`} aria-label={`${playerName} 在${stage.title}的队长选择记录`}>
@@ -39,12 +39,17 @@ export default function InlineCaptainHistory({ playerName, history, currentGwLab
             <div className="history-captain"><b>深渊复生</b><small>挑战结算</small></div>
             <div className="history-result"><span className={`history-result-box history-life ${item.resurrectionLife > 0 ? "life-gain" : item.resurrectionLife < 0 ? "life-loss" : "life-neutral"}`}><b>{signedLife(item.resurrectionLife)}</b><em>血</em></span></div>
           </article> : null}
+          {item.abyssLife !== undefined ? <article className="history-row">
+            <strong className="history-gw">GW{item.gw}</strong>
+            <div className="history-captain"><b>深渊最后曙光</b></div>
+            <div className="history-result"><span className={`history-result-box history-life ${item.abyssLife > 0 ? "life-gain" : "life-neutral"}`}><b>{signedLife(item.abyssLife)}</b><em>血</em></span></div>
+          </article> : null}
           {item.iceHuntLife !== undefined ? <article className="history-row">
             <strong className="history-gw">GW{item.gw}</strong>
             <div className="history-captain"><b>冰海狩猎</b></div>
             <div className="history-result"><span className={`history-result-box history-life ${item.iceHuntLife > 0 ? "life-gain" : "life-neutral"}`}><b>{signedLife(item.iceHuntLife)}</b><em>血</em></span></div>
           </article> : null}
-          {item.duelLife !== undefined ? <article className="history-row"><strong className="history-gw">GW{item.gw}</strong><div className="history-captain"><b>决斗结算</b><small>{item.duelLife > 0 ? '胜利' : item.duelLife < 0 ? '失败' : '平局'}</small></div><div className="history-result"><span className={`history-result-box history-life ${item.duelLife > 0 ? "life-gain" : item.duelLife < 0 ? "life-loss" : "life-neutral"}`}><b>{signedLife(item.duelLife)}</b><em>血</em></span></div></article> : null}</Fragment>
+          {item.duelLife !== undefined ? <article className="history-row"><strong className="history-gw">GW{item.gw}</strong><div className="history-captain"><b>决斗结算</b><small>{item.duelLife > 0 ? '胜利' : item.duelLife < 0 || item.duelLost ? '失败' : '平局'}</small></div><div className="history-result"><span className={`history-result-box history-life ${item.duelLife > 0 ? "life-gain" : item.duelLife < 0 ? "life-loss" : "life-neutral"}`}><b>{signedLife(item.duelLife)}</b><em>血</em></span></div></article> : null}</Fragment>
         ))}
         <article className="history-row history-chapter-summary">
           <strong className="history-gw">CH.{stage.roman}</strong>

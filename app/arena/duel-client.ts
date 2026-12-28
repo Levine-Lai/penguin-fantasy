@@ -1,5 +1,6 @@
 import { operationsFetch, type ArenaConfig, type DuelSelection } from '../operations-client.ts';
 
+import type { AbyssChoice, AbyssGroup } from '../../shared/abyss-expedition.ts';
 import type { IceHuntChoice, IceHuntPosition } from '../../shared/ice-hunt.ts';
 
 export type Mine = { entryId: number; arena?: ArenaConfig; hp?: number; eliminated?: boolean; eliminatedGw?: number | null; resurrectionLocked?: boolean; remaining: number; selectionStatus?: DuelSelection | null; gw: number; submitted: boolean; challenge: { targetId: number; targetName: string } | null };
@@ -47,21 +48,25 @@ export function createDuelClient(entryId: number) {
     if (session.mine.gw !== challenge.gw) throw new Error('比赛周已变化，请重新选择');
     if (!session.mine.submitted && session.mine.remaining <= 0) throw new Error('你的五次主动挑战权已用完');
   };
+  async function choice<T>(path: string, data?: object): Promise<T> {
+    if (!token) await renew();
+    const request = () => operationsFetch<T>(path, {
+      headers: { authorization: `Bearer ${token}` },
+      ...(data ? { method: 'POST', body: JSON.stringify(data) } : {}),
+    });
+    try { return await request(); }
+    catch (reason) {
+      if ((reason as { status?: number }).status !== 401) throw reason;
+      await renew();
+      return request();
+    }
+  }
   return {
     read,
-    async iceHunt(position?: IceHuntPosition): Promise<IceHuntChoice> {
-      if (!token) await renew();
-      const request = () => operationsFetch<IceHuntChoice>('/ice-hunt', {
-        headers: { authorization: `Bearer ${token}` },
-        ...(position ? { method: 'POST', body: JSON.stringify({ position }) } : {}),
-      });
-      try { return await request(); }
-      catch (reason) {
-        if ((reason as { status?: number }).status !== 401) throw reason;
-        await renew();
-        return request();
-      }
-    },
+    iceHunt: (position?: IceHuntPosition) => choice<IceHuntChoice>('/ice-hunt', position ? { position } : undefined),
+    abyss: (group?: AbyssGroup) => group
+      ? choice<AbyssChoice>('/abyss-expedition', { group })
+      : choice<AbyssChoice>('/abyss-expedition/mine'),
     async submit(challenge: Challenge): Promise<PlayerSession> {
       // The form already obtained this signed status. Reuse a recent one rather
       // than putting another network read in front of the atomic server insert.

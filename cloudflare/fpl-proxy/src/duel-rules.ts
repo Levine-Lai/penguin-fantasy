@@ -1,3 +1,4 @@
+import { selectAbyssGroups } from './abyss-expedition.ts';
 import { iceHuntFollowUpGw } from '../../../shared/ice-hunt.ts';
 import { resurrectionGw } from '../../../shared/resurrection.ts';
 import type { OpsEnv } from './operations.ts';
@@ -91,6 +92,7 @@ export async function selectRound(env: OpsEnv, gw: number, now = Date.now()): Pr
 export async function selectDueRounds(env: OpsEnv, now = Date.now()): Promise<void> {
   if (!env.OPS_DB) return;
   await selectResurrection(env, now);
+  await selectAbyssGroups(env, now);
   const rows = await env.OPS_DB.prepare(`SELECT DISTINCT gw FROM duels WHERE deleted_at IS NULL AND gw BETWEEN 9 AND 20
     AND NOT EXISTS(SELECT 1 FROM duel_selections WHERE duel_selections.gw=duels.gw)`).all<{ gw: number }>();
   for (const { gw } of rows.results) await selectRound(env, gw, now);

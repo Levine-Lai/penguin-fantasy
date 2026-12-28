@@ -1,5 +1,7 @@
 import { arenaWindow, selectRound, usedChallengeSql, usesChallenge } from './duel-rules.ts';
 import { commitRound, publicationRevision, publishedHistory, publishedRound } from './publication.ts';
+import { abyssGw, isAbyssGroup, type AbyssResult, type AbyssGroup } from '../../../shared/abyss-expedition.ts';
+import { registerAbyss, selectAbyssGroups } from './abyss-expedition.ts';
 import { playerHealth } from '../../../shared/player-health.ts';
 import { iceHuntGw, isIceHuntPosition, type IceHuntPosition, type IceHuntScores, type IceHuntLife } from '../../../shared/ice-hunt.ts';
 import { resurrectionGw, type ResurrectionResult } from '../../../shared/resurrection.ts';
@@ -25,7 +27,7 @@ export interface OpsEnv {
 type Member = { entryId: number; teamName: string };
 type Session = { role: 'admin' | 'player'; exp: number; entryId?: number; codeHash?: string };
 export type Duel = { id: string; gw: number; challenger_id: number; target_id: number; created_at: string; selection_status: 'pending' | 'selected' | 'same_captain' | 'overflow' | 'missing_captain'; deleted_at: string | null; settled_at: string | null; challenger_score: number | null; target_score: number | null; challenger_delta: number | null; target_delta: number | null };
-export type Snapshot = { gw: number; finished?: boolean; officialFinalized?: boolean; duelResults?: Duel[]; resurrection?: ResurrectionResult; publicationRevision?: number; iceHuntScores?: IceHuntScores; iceHuntLife?: IceHuntLife; teams: Array<{ entryId: number; captainPoints: number; captainPickRate?: number | null; scoringCaptainName?: string; captainName?: string | null }> };
+export type Snapshot = { gw: number; finished?: boolean; officialFinalized?: boolean; duelResults?: Duel[]; resurrection?: ResurrectionResult; abyssResult?: AbyssResult; publicationRevision?: number; iceHuntScores?: IceHuntScores; iceHuntLife?: IceHuntLife; teams: Array<{ entryId: number; captainPoints: number; captainPickRate?: number | null; scoringCaptainName?: string | null; captainName?: string | null }> };
 
 const canonicalOrigin = 'https://penguin-fantasy.pages.dev';
 const origins = new Set([canonicalOrigin, 'https://levine-lai.github.io', 'https://penguin-cup-2627.hazy-lemon-8599.chatgpt.site']);
@@ -154,7 +156,7 @@ async function healthState(env: OpsEnv) {
   const removed = (await env.OPS_DB!.prepare('SELECT id FROM duels WHERE deleted_at IS NOT NULL').all<{ id: string }>()).results;
   const history = await publishedHistory(env);
   const removedIds = new Set(removed.map(row => row.id));
-  return { revision, removed: removed.length, player: (id: number) => playerHealth(history, id, removedIds) };
+  return { revision, removed: removed.length, player: (id: number, beforeGw = Infinity) => playerHealth(history.filter(round => round.gw < beforeGw), id, removedIds) };
 }
 export async function submitDuel(db: OpsDatabase, gw: number, challengerId: number, targetId: number, id = crypto.randomUUID(), gate?: { deadline: string; health?: { revision: number; removed: number } }): Promise<boolean> {
   const result = await db.prepare(`INSERT INTO duels(id,gw,challenger_id,target_id,created_at)
@@ -184,7 +186,7 @@ export async function submitDuel(db: OpsDatabase, gw: number, challengerId: numb
 }
 export async function handleOperations(request: Request, env: OpsEnv): Promise<Response | null> {
   const url = new URL(request.url); const path = url.pathname;
-  if (!/^\/api\/(admin(?:\/|$)|community$|ice-hunt(?:\/results)?$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
+  if (!/^\/api\/(admin(?:\/|$)|community$|abyss-expedition(?:\/mine)?$|ice-hunt(?:\/results)?$|resurrection(?:\/mine)?$|visits$|player\/session$|duels(?:\/|$))/.test(path)) return null;
   try {
     const origin = request.headers.get('origin');
     if (origin && !origins.has(origin) && !/^http:\/\/localhost:\d+$/.test(origin)) throw new ApiError(403, '来源不受支持');
@@ -323,6 +325,34 @@ export async function handleOperations(request: Request, env: OpsEnv): Promise<R
       if (!(await roster(env)).some(member => member.entryId === entryId)) throw new ApiError(403, '玩家不在当前联赛中');
       const token = await signSession(env.SESSION_SECRET, { role: 'player', entryId, exp: Date.now() + 12 * 3600000 });
       return response({ token, entryId }, request);
+    }
+    if (path === '/api/abyss-expedition' && request.method === 'GET') {
+      const state = await selectAbyssGroups(env);
+      if (!state) throw new ApiError(503, 'GW18 赛程尚未就绪');
+      return response(state, request);
+    }
+    if ((path === '/api/abyss-expedition/mine' && request.method === 'GET')
+      || (path === '/api/abyss-expedition' && request.method === 'POST')) {
+      const entryId = await playerSession(env, request);
+      const health = await healthState(env);
+      const eligible = health.player(entryId, abyssGw).eliminated;
+      const readChoice = () => db.prepare('SELECT chosen_group FROM abyss_registrations WHERE entry_id=?')
+        .bind(entryId).first<{ chosen_group: AbyssGroup }>();
+      if (request.method === 'GET') return response({ eligible, group: (await readChoice())?.chosen_group ?? null }, request);
+
+      if (!eligible) throw new ApiError(403, '仅已淘汰玩家可报名');
+      await limit(env, request, 'abyss-expedition-submit', 30, 60000);
+      const { group } = await body(request);
+      if (!isAbyssGroup(group)) throw new ApiError(400, '请选择有效小组');
+      const state = await selectAbyssGroups(env);
+      if (!state) throw new ApiError(503, 'GW18 赛程尚未就绪');
+      if (state.selection || Date.now() < Date.parse(state.opensAt) || Date.now() >= Date.parse(state.closesAt)) {
+        throw new ApiError(409, '当前无法报名');
+      }
+      if (!await registerAbyss(env, entryId, group, state, health) && (await readChoice())?.chosen_group !== group) {
+        throw new ApiError(409, '报名资格或时间已变化，请重试');
+      }
+      return response({ eligible, group }, request);
     }
     if (path === '/api/ice-hunt/results' && request.method === 'GET') {
       const closesAt = await deadline(env, iceHuntGw);

@@ -7,6 +7,8 @@ import frame from '../test/arena.module.css';
 import styles from './live-arena.module.css';
 import heading from '../components/section-heading.module.css';
 import { iceHuntFollowUpGw } from '../../shared/ice-hunt';
+import { abyssGw } from '../../shared/abyss-expedition';
+import AbyssExpeditionPanel, { type AbyssRound } from './abyss-expedition-panel';
 import IceHuntPanel, { type HuntRound } from './ice-hunt-panel';
 import ResurrectionPanel, { type ResurrectionCaptain } from './resurrection-panel';
 
@@ -36,8 +38,9 @@ function DuelHealth({ hp }: { hp: number | undefined }) {
   return <div className={styles.duelHealth}>{hp === undefined ? <small>血量 —</small> : <ConfirmHealth hp={hp} />}</div>;
 }
 
-export default function LiveArena({ player, players, showResurrection, resurrectionCaptains, iceHunt }: {
+export default function LiveArena({ player, players, showResurrection, resurrectionCaptains, iceHunt, abyss }: {
   player: DuelPlayer | null; players: DuelPlayer[]; showResurrection: boolean; resurrectionCaptains: ReadonlyMap<number, ResurrectionCaptain>;
+  abyss?: { deadline: string; now: number; round?: AbyssRound };
   iceHunt?: { deadline: string; now: number; round?: HuntRound };
 }) {
   const [community, setCommunity] = useState<Community | null>(null);
@@ -239,6 +242,9 @@ export default function LiveArena({ player, players, showResurrection, resurrect
       if (!(reason instanceof UncertainSubmission)) void reload().catch(() => {});
     } finally { submitting.current = false; setBusy(false); setConfirmation(null); }
   };
+  const duelDeltaLabel = (gw: number, delta: number | null, score: number | null, opponent: number | null, settled: string | null) =>
+    !settled || delta == null ? '未结算' : delta > 0 ? '+1 血' : delta < 0 ? '-1 血'
+      : gw === abyssGw && score != null && opponent != null && score < opponent ? '0 血' : '平局';
   const revealed = Boolean(round?.deadline && clock >= Date.parse(round.deadline));
   const closed = !round?.open || revealed || Boolean(round.closesAt && clock >= Date.parse(round.closesAt));
   const eliminated = mine?.eliminated || player?.hp === 0;
@@ -273,7 +279,7 @@ export default function LiveArena({ player, players, showResurrection, resurrect
           return <article className={`${frame.duelCard} ${styles.duelCard} ${inactive ? styles.inactive : ""}`} key={duel.id} data-duel-id={duel.id} style={{ '--duel-health-rows': Math.max(1, Math.ceil(Math.max(health.get(duel.challenger_id) ?? 0, health.get(duel.target_id) ?? 0) / 6)) } as CSSProperties}>
           <header className={frame.duelCardHeader}><span>GW{duel.gw}</span><span>{chinaTime(duel.created_at)}</span></header>
           <div className={`${frame.combatants} ${styles.duelCombatants}`}><div className={`${frame.combatant} ${styles.duelParticipant}`}><small>挑战者</small><strong>{duel.challengerName}</strong><DuelHealth hp={health.get(duel.challenger_id)} /><b className={`${styles.duelCaptain} ${!challengerRound?.usedViceCaptain ? styles.activeCaptain : ''}`}>C {duel.challengerCaptain?.captainName ?? '—'}</b><small className={challengerRound?.usedViceCaptain ? styles.activeCaptain : undefined}>V {duel.challengerCaptain?.viceCaptainName ?? '—'}</small><em className={`${styles.captainScore} ${scoreComparison > 0 ? styles.resultGain : scoreComparison < 0 ? styles.resultLoss : styles.resultDraw}`} aria-label="队长基础分">{challengerScore}</em></div><div className={`${frame.versus} ${styles.duelVersus}`}>{inactive ? <span className={styles.inactiveStamp}>未生效</span> : "VS"}</div><div className={`${frame.combatant} ${styles.duelParticipant}`}><small>被挑战者</small><strong>{duel.targetName}</strong><DuelHealth hp={health.get(duel.target_id)} /><b className={`${styles.duelCaptain} ${!targetRound?.usedViceCaptain ? styles.activeCaptain : ''}`}>C {duel.targetCaptain?.captainName ?? '—'}</b><small className={targetRound?.usedViceCaptain ? styles.activeCaptain : undefined}>V {duel.targetCaptain?.viceCaptainName ?? '—'}</small><em className={`${styles.captainScore} ${scoreComparison < 0 ? styles.resultGain : scoreComparison > 0 ? styles.resultLoss : styles.resultDraw}`} aria-label="队长基础分">{targetScore}</em></div></div>
-          <div className={`${frame.outcome} ${styles.duelOutcome} ${reason ? styles.excludedOutcome : ""}`}>{reason ? <strong className={styles.excludedReason}>{reason}</strong> : [<strong key="challenger" className={!duel.settled_at || duel.challenger_delta == null ? styles.resultPending : duel.challenger_delta! > 0 ? styles.resultGain : duel.challenger_delta! < 0 ? styles.resultLoss : styles.resultDraw}>{!duel.settled_at || duel.challenger_delta === null ? '未结算' : duel.challenger_delta! > 0 ? '+1 血' : duel.challenger_delta! < 0 ? '-1 血' : '平局'}</strong>,<strong key="target" className={!duel.settled_at || duel.target_delta == null ? styles.resultPending : duel.target_delta! > 0 ? styles.resultGain : duel.target_delta! < 0 ? styles.resultLoss : styles.resultDraw}>{!duel.settled_at || duel.target_delta === null ? '未结算' : duel.target_delta! > 0 ? '+1 血' : duel.target_delta! < 0 ? '-1 血' : '平局'}</strong>]}</div>
+          <div className={`${frame.outcome} ${styles.duelOutcome} ${reason ? styles.excludedOutcome : ""}`}>{reason ? <strong className={styles.excludedReason}>{reason}</strong> : [<strong key="challenger" className={!duel.settled_at || duel.challenger_delta == null ? styles.resultPending : duel.challenger_delta! > 0 ? styles.resultGain : duel.challenger_delta! < 0 ? styles.resultLoss : styles.resultDraw}>{duelDeltaLabel(duel.gw, duel.challenger_delta, duel.challenger_score, duel.target_score, duel.settled_at)}</strong>,<strong key="target" className={!duel.settled_at || duel.target_delta == null ? styles.resultPending : duel.target_delta! > 0 ? styles.resultGain : duel.target_delta! < 0 ? styles.resultLoss : styles.resultDraw}>{duelDeltaLabel(duel.gw, duel.target_delta, duel.target_score, duel.challenger_score, duel.settled_at)}</strong>]}</div>
         </article>;
         });
   };
@@ -283,6 +289,7 @@ export default function LiveArena({ player, players, showResurrection, resurrect
   };
   const selectionHealth = (hp: number) => <span className={styles.selectionHealth} aria-label={`血量 ${hp}`}><b>{hp}</b><span aria-hidden="true">{Array.from({ length: hp }, (_, index) => <i className="blood-drop" key={index} />)}</span></span>;
   return <div className={frame.preview}>
+    {abyss ? <AbyssExpeditionPanel key={identity ?? 'guest'} {...abyss} player={player} players={players} client={client} assets={assets} /> : null}
     {iceHunt && !(round?.gw === iceHuntFollowUpGw && !closed) ? <IceHuntPanel key={identity ?? 'guest'} {...iceHunt} client={client} assets={assets} /> : null}
     {showResurrection ? <ResurrectionPanel player={player} players={players} community={community} client={client} onRegistered={reload} assets={assets} captains={resurrectionCaptains} /> : null}
     <section className={`${frame.arena} ${styles.panel}`} style={assets} aria-label="正式决斗">
