@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { abyssGroups, abyssGroupNames, abyssWindow, type AbyssChoice, type AbyssGroup, type AbyssResult, type AbyssSelection } from '../../shared/abyss-expedition';
+import { abyssGroups, abyssGroupNames, abyssWindow, type AbyssChoice, type AbyssGroup, type AbyssResult, type AbyssState } from '../../shared/abyss-expedition';
 import { operationsFetch } from '../operations-client';
 import heading from '../components/section-heading.module.css';
 import frame from '../test/arena.module.css';
@@ -25,42 +25,80 @@ type Props = {
   assets: CSSProperties;
 };
 
-const dateTime = new Intl.DateTimeFormat('zh-CN', {
+const dateOptions = {
   timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
+} as const;
+const dateTime = new Intl.DateTimeFormat('zh-CN', dateOptions);
+const registrationTime = new Intl.DateTimeFormat('zh-CN', { ...dateOptions, second: '2-digit' });
 
 export default function AbyssExpeditionPanel({ deadline, now, round, player, players, client, assets }: Props) {
-  const [state, setState] = useState<(NonNullable<ReturnType<typeof abyssWindow>> & { selection: AbyssSelection | null }) | null>(null);
+  const [state, setState] = useState<AbyssState | null>(null);
   const [choice, setChoice] = useState<AbyssChoice | null>(null);
   const [draft, setDraft] = useState<AbyssGroup | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [readError, setReadError] = useState(false);
-  const [refresh, setRefresh] = useState(0);
+  const [choiceError, setChoiceError] = useState(false);
+  const [rosterError, setRosterError] = useState(false);
+  const [refreshChoice, setRefreshChoice] = useState(0);
+  const [refreshRoster, setRefreshRoster] = useState(0);
+  const [boundaryTime, setBoundaryTime] = useState(0);
   const window = state?.selection ? state : abyssWindow(deadline);
   const opensAt = Date.parse(window?.opensAt ?? '');
   const closesAt = Date.parse(window?.closesAt ?? '');
-  const closed = now >= closesAt || Boolean(state?.selection);
-  const open = !closed && now >= opensAt;
+  const clock = Math.max(now, boundaryTime);
+  const closed = clock >= closesAt || Boolean(state?.selection);
+  const open = !closed && clock >= opensAt;
+  const nextBoundary = closed ? null : open ? closesAt : opensAt;
+
+  useEffect(() => {
+    if (nextBoundary === null || !Number.isFinite(nextBoundary)) return;
+    const timer = setTimeout(() => setBoundaryTime(nextBoundary), Math.max(0, nextBoundary - Date.now()));
+    return () => clearTimeout(timer);
+  }, [nextBoundary]);
 
   useEffect(() => {
     if (!client || !open) return;
     let active = true;
     void client.abyss().then(data => {
-      if (active) { setChoice(data); setDraft(data.group); setReadError(false); }
-    }).catch(() => { if (active) setReadError(true); });
+      if (active) { setChoice(data); setDraft(data.group); setChoiceError(false); }
+    }).catch(() => { if (active) setChoiceError(true); });
     return () => { active = false; };
-  }, [client, open, refresh]);
+  }, [client, open, refreshChoice]);
 
   useEffect(() => {
-    if (!closed) return;
+    if (!open && !closed) return;
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-    void operationsFetch<typeof state>('/abyss-expedition', { signal }).then(data => {
-      if (!controller.signal.aborted) { setState(data); setReadError(!data?.selection); }
-    }).catch(() => { if (!controller.signal.aborted) setReadError(true); });
-    return () => controller.abort();
-  }, [closed, refresh]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let loading = false;
+    const load = async () => {
+      if (loading || controller.signal.aborted || (open && document.hidden)) return;
+      loading = true;
+      try {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+        const data = await operationsFetch<AbyssState>('/abyss-expedition', { signal });
+        if (!controller.signal.aborted) {
+          setState(data);
+          setRosterError(closed && !data.selection);
+        }
+      } catch {
+        if (!controller.signal.aborted) setRosterError(true);
+      } finally {
+        loading = false;
+        if (open && !document.hidden && !controller.signal.aborted) timer = setTimeout(() => { void load(); }, 10_000);
+      }
+    };
+    const onVisibilityChange = () => {
+      clearTimeout(timer);
+      if (!document.hidden) void load();
+    };
+    void load();
+    if (open) document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [open, closed, refreshRoster]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -74,46 +112,74 @@ export default function AbyssExpeditionPanel({ deadline, now, round, player, pla
       if (saved?.group !== draft) setError(reason instanceof Error ? reason.message : '报名失败，请重试');
     } finally {
       setSaving(false);
+      setRefreshRoster(value => value + 1);
     }
   };
 
   const selection = state?.selection;
+  const registrations = state?.registrations ?? [];
+  const needed = (abyssGroups.length - registrations.length % abyssGroups.length) % abyssGroups.length;
+  const byEntry = new Map(registrations.map((row, index) => [row.entry_id, { time: row.created_at, index }]));
   const result = round?.abyssResult;
   const order = result?.standings.length ? result.standings.map(item => item.group) : abyssGroups;
   const names = new Map(players.map(item => [item.entryId, item.name]));
   const scores = new Map(round?.teams.map(item => [item.entryId, item.captainPoints]));
-  const ownGroup = selection && player ? abyssGroups.find(group => selection.groups[group].includes(player.entryId)) : undefined;
+  const entryId = player?.entryId;
+  const ownGroup = selection && entryId !== undefined ? abyssGroups.find(group => selection.groups[group].includes(entryId)) : undefined;
+  const ownLife = entryId === undefined ? 0 : (result?.life[entryId] ?? 0);
+  const canRegister = Boolean(open && choice?.eligible);
   return <section className={`${frame.arena} ${arena.panel} ${styles.panel}`} style={assets} aria-labelledby="abyss-expedition-title">
     <header className={heading.heading}><h2 id="abyss-expedition-title">GW18 · 深渊最后曙光</h2></header>
     {!closed && window ? <p className={arena.deadline}>{dateTime.format(opensAt)} — {dateTime.format(closesAt)}（北京时间）</p> : null}
     {closed ? <>
-      {ownGroup ? <p role="status">你的分组：{abyssGroupNames[ownGroup]}{result ? result.life[player!.entryId] > 0 ? ` · 复活（${result.life[player!.entryId]} 血）` : ' · 未复活' : ''}</p>
-        : player && selection?.overflow.includes(player.entryId) ? <p role="status">未入选</p> : null}
-      {selection && selection.groups.arctic.length > 0 ? <>
-        {!result ? <p className={styles.note}>待结算</p> : null}
-        <div className={styles.groups}>
-          {order.map(group => {
-            const standing = result?.standings.find(item => item.group === group);
-            return <section className={styles.group} aria-label={abyssGroupNames[group]} key={group}>
-              <h3>{abyssGroupNames[group]}{standing ? <span>{standing.points} 分</span> : null}</h3>
-              <ul>{selection.groups[group].map(id => <li key={id}><span>{names.get(id) ?? `FPL ID ${id}`}</span>{standing ? <span>{scores.get(id) ?? 0} 分</span> : null}</li>)}</ul>
-            </section>;
-          })}
-        </div>
-      </> : selection ? <p>报名不足 3 人，副本取消。</p> : !readError ? <p>正在读取分组</p> : null}
+      {ownGroup ? <p role="status">你的分组：{abyssGroupNames[ownGroup]}{result ? ownLife > 0 ? ` · 复活（${ownLife} 血）` : ' · 未复活' : ''}</p>
+        : entryId !== undefined && selection?.overflow.includes(entryId) ? <p role="status">未入选</p> : null}
+      {selection ? !selection.groups.arctic.length ? <p>报名不足 3 人，副本取消。</p>
+        : !result ? <p className={styles.note}>待结算</p> : null
+        : !rosterError ? <p>正在读取分组</p> : null}
     </> : !open ? <p className={styles.note}>仅已淘汰玩家可报名</p>
       : !player ? <p>已淘汰玩家请先登录报名</p>
       : choice && !choice.eligible ? <p>本轮队长低分、决斗失败免扣血。</p>
-      : choice?.eligible ? <form onSubmit={submit}>
-        <fieldset aria-label="报名小组" disabled={saving} className={styles.options}>
-          {abyssGroups.map(group => <label key={group}><input type="radio" name="abyss-group" value={group} checked={draft === group} onChange={() => { setDraft(group); setError(''); }} />{abyssGroupNames[group]}</label>)}
-        </fieldset>
-        <div className={styles.actions}>
-          <button className={frame.challengeButton} disabled={!draft || draft === choice.group || saving}><strong>{saving ? '提交中…' : choice.group ? '更换小组' : '报名'}</strong></button>
-          {choice.group ? <span role="status">已报名{abyssGroupNames[choice.group]}</span> : null}
-        </div>
-      </form> : !readError ? <p>正在核对报名资格</p> : null}
-    {readError ? <p role="alert">读取失败 <button type="button" className={styles.retry} onClick={() => setRefresh(value => value + 1)}>重试</button></p> : null}
+      : !choice && !choiceError ? <p>正在核对报名资格</p> : null}
+    <form onSubmit={submit}>
+      <fieldset aria-label={canRegister ? '报名小组' : '分组'} disabled={saving} className={styles.groups}>
+        {order.map(group => {
+          const standing = result?.standings.find(item => item.group === group);
+          const ids = selection
+            ? [...selection.groups[group]].sort((a, b) => (byEntry.get(a)?.index ?? registrations.length) - (byEntry.get(b)?.index ?? registrations.length))
+            : registrations.filter(row => row.chosen_group === group).map(row => row.entry_id);
+          return <section className={styles.group} aria-label={abyssGroupNames[group]} key={group}>
+            <h3>{canRegister ? <label>
+              <input type="radio" name="abyss-group" value={group} checked={draft === group} onChange={() => { setDraft(group); setError(''); }} />
+              {abyssGroupNames[group]}
+            </label> : abyssGroupNames[group]}
+              {standing ? <span>{standing.points} 分</span> : !open || state ? <span>{ids.length} 人</span> : null}
+            </h3>
+            {ids.length ? <ul>{ids.map(id => {
+              const time = byEntry.get(id)?.time;
+              return <li key={id}>
+                <div>
+                  <span>{names.get(id) ?? `FPL ID ${id}`}</span>
+                  {time ? <time dateTime={time}>{registrationTime.format(Date.parse(time))}</time> : null}
+                </div>
+                {standing ? <span>{scores.get(id) ?? 0} 分</span> : null}
+              </li>;
+            })}</ul> : null}
+          </section>;
+        })}
+      </fieldset>
+      {open && state && needed > 0 ? <p className={styles.note}>再报 {needed} 人即可凑齐三组</p> : null}
+      {canRegister ? <div className={styles.actions}>
+        <button className={frame.challengeButton} disabled={!draft || draft === choice?.group || saving}>
+          <strong>{saving ? '提交中…' : choice?.group ? '更换小组' : '报名'}</strong>
+        </button>
+        {choice?.group ? <span role="status">已报名{abyssGroupNames[choice.group]}</span> : null}
+      </div> : null}
+    </form>
+    {(open && choiceError) || rosterError ? <p role="alert">读取失败 <button type="button" className={styles.retry} onClick={() => {
+      if (choiceError) setRefreshChoice(value => value + 1);
+      if (rosterError) setRefreshRoster(value => value + 1);
+    }}>重试</button></p> : null}
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}
     <details className={styles.rules}>
       <summary>副本规则</summary>
