@@ -15,6 +15,14 @@ export type AbyssResult = {
   life: Record<number, number>;
 };
 
+export type AbyssRegistration = { entry_id: number; chosen_group: AbyssGroup; created_at: string };
+export type AbyssState = {
+  opensAt: string;
+  closesAt: string;
+  selection: AbyssSelection | null;
+  registrations: AbyssRegistration[];
+};
+
 export type AbyssChoice = { group: AbyssGroup | null; eligible: boolean };
 
 export function isAbyssGroup(value: unknown): value is AbyssGroup {

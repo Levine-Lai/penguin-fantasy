@@ -1,9 +1,13 @@
-import { abyssGroups, abyssGw, abyssWindow, type AbyssGroup, type AbyssResult, type AbyssSelection } from '../../../shared/abyss-expedition.ts';
-import type { OpsEnv, Snapshot } from './operations.ts';
+import { abyssGroups, abyssGw, abyssWindow, type AbyssGroup, type AbyssRegistration, type AbyssResult, type AbyssSelection } from '../../../shared/abyss-expedition.ts';
+import type { OpsDatabase, OpsEnv, Snapshot } from './operations.ts';
 
-type Registration = { entry_id: number; chosen_group: AbyssGroup };
+export async function readAbyssRegistrations(db: OpsDatabase): Promise<AbyssRegistration[]> {
+  const rows = await db.prepare('SELECT entry_id,chosen_group,created_at FROM abyss_registrations ORDER BY created_at,id')
+    .all<AbyssRegistration>();
+  return rows.results;
+}
 
-export function balanceAbyssGroups(rows: Registration[]): AbyssSelection {
+export function balanceAbyssGroups(rows: Pick<AbyssRegistration, 'entry_id' | 'chosen_group'>[]): AbyssSelection {
   const size = Math.floor(rows.length / abyssGroups.length);
   const groups: AbyssSelection['groups'] = { arctic: [], equator: [], antarctic: [] };
   const transfers: number[] = [];
@@ -33,8 +37,7 @@ export async function selectAbyssGroups(env: OpsEnv, now = Date.now()) {
   const window = await abyssSchedule(env);
   if (!window) return null;
   if (now < Date.parse(window.closesAt)) return { selection: null, ...window };
-  const rows = await db.prepare('SELECT entry_id,chosen_group FROM abyss_registrations ORDER BY created_at,id').all<Registration>();
-  const selection = balanceAbyssGroups(rows.results);
+  const selection = balanceAbyssGroups(await readAbyssRegistrations(db));
   await db.prepare('INSERT OR IGNORE INTO abyss_selection(gw,selection,closes_at) VALUES (?,?,?)')
     .bind(abyssGw, JSON.stringify(selection), window.closesAt).run();
   const locked = await db.prepare('SELECT selection,closes_at FROM abyss_selection WHERE gw=?').bind(abyssGw)

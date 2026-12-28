@@ -1,7 +1,7 @@
 import { arenaWindow, selectRound, usedChallengeSql, usesChallenge } from './duel-rules.ts';
 import { commitRound, publicationRevision, publishedHistory, publishedRound } from './publication.ts';
 import { abyssGw, isAbyssGroup, type AbyssResult, type AbyssGroup } from '../../../shared/abyss-expedition.ts';
-import { registerAbyss, selectAbyssGroups } from './abyss-expedition.ts';
+import { readAbyssRegistrations, registerAbyss, selectAbyssGroups } from './abyss-expedition.ts';
 import { playerHealth } from '../../../shared/player-health.ts';
 import { iceHuntGw, isIceHuntPosition, type IceHuntPosition, type IceHuntScores, type IceHuntLife } from '../../../shared/ice-hunt.ts';
 import { resurrectionGw, type ResurrectionResult } from '../../../shared/resurrection.ts';
@@ -327,9 +327,11 @@ export async function handleOperations(request: Request, env: OpsEnv): Promise<R
       return response({ token, entryId }, request);
     }
     if (path === '/api/abyss-expedition' && request.method === 'GET') {
-      const state = await selectAbyssGroups(env);
+      const timestamp = Date.now();
+      const state = await selectAbyssGroups(env, timestamp);
       if (!state) throw new ApiError(503, 'GW18 赛程尚未就绪');
-      return response(state, request);
+      const registrations = timestamp >= Date.parse(state.opensAt) ? await readAbyssRegistrations(db) : [];
+      return response({ ...state, registrations }, request);
     }
     if ((path === '/api/abyss-expedition/mine' && request.method === 'GET')
       || (path === '/api/abyss-expedition' && request.method === 'POST')) {

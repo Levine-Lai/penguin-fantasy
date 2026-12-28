@@ -41,6 +41,11 @@ test('keeps the earliest applicants, moving late choices to the smallest groups'
   assert.deepEqual(balanceAbyssGroups(rows), {
     groups: { arctic: [1, 3], equator: [2, 5], antarctic: [4, 6] }, overflow: [7],
   });
+  const toppedUp = [...rows, { entry_id: 8, chosen_group: 'equator' }, { entry_id: 9, chosen_group: 'antarctic' }];
+  const balanced = balanceAbyssGroups(toppedUp);
+  assert.deepEqual(balanced.overflow, []);
+  assert.deepEqual(Object.values(balanced.groups).map(group => group.length), [3, 3, 3]);
+  assert.ok(balanced.groups.antarctic.includes(7));
   assert.deepEqual(balanceAbyssGroups(rows.slice(0, 2)), {
     groups: { arctic: [], equator: [], antarctic: [] }, overflow: [1, 2],
   });
@@ -63,11 +68,17 @@ test('only signed eliminated players can choose a group, with change and cutoff 
   assert.deepEqual(await db.prepare('SELECT id FROM abyss_registrations WHERE entry_id=1').first(), afterChange);
   const mine = await request(1, 'GET', undefined, '/abyss-expedition/mine');
   assert.deepEqual(await mine.json(), { eligible: true, group: 'equator' });
-  assert.equal((await (await request(null, 'GET')).json()).selection, null);
+  const live = await (await request(null, 'GET')).json();
+  assert.equal(live.selection, null);
+  assert.deepEqual(live.registrations.map(row => [row.entry_id, row.chosen_group]), [[2, 'equator'], [3, 'arctic'], [1, 'equator']]);
+  assert.ok(live.registrations.every(row => Number.isFinite(Date.parse(row.created_at))));
+  events[0].deadline_time = new Date(Date.now() + 13 * 3600000).toISOString();
+  assert.deepEqual((await (await request(null, 'GET')).json()).registrations, []);
   events[0].deadline_time = new Date(Date.now() - 1000).toISOString();
   assert.equal((await post(1, 'arctic')).status, 409);
   const locked = await (await request(null, 'GET')).json();
   assert.deepEqual(locked.selection.groups, { arctic: [3], equator: [2], antarctic: [1] });
+  assert.deepEqual(locked.registrations, live.registrations);
   events[0].deadline_time = new Date(Date.now() + 3600000).toISOString();
   assert.equal((await post(1, 'arctic')).status, 409);
   assert.deepEqual(await (await request(null, 'GET')).json(), locked);
