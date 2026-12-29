@@ -62,12 +62,20 @@ for (const width of [320, 375, 390, 768, 1440]) {
     await expect(arctic.locator('time')).toHaveText('12/29 14:00:00');
     await expect(panel.getByText('再报 2 人即可凑齐三组')).toBeVisible();
     if (eligible) {
-      await panel.getByRole('radio', { name: '北极组' }).check();
+      const arcticRadio = arctic.getByRole('radio', { name: '北极组', exact: true });
+      const arcticHeading = arctic.getByRole('heading');
+      await expect(arcticRadio).toBeVisible();
+      await arcticHeading.click();
+      await expect(arcticRadio).toBeChecked();
       await panel.getByRole('button', { name: '报名', exact: true }).click();
       await expect(panel.getByRole('status')).toHaveText('已报名北极组');
       await expect(arctic.locator('time').last()).toHaveAttribute('datetime', changedAt);
       await expect(panel.getByText('再报 1 人即可凑齐三组')).toBeVisible();
-      await panel.getByRole('radio', { name: '赤道组' }).check();
+      const equatorRadio = equator.getByRole('radio', { name: '赤道组', exact: true });
+      await equator.getByText('0 人', { exact: true }).click();
+      await expect(equatorRadio).toBeChecked();
+      await arctic.getByText(members[1].teamName, { exact: true }).click();
+      await expect(equatorRadio).toBeChecked();
       await panel.getByRole('button', { name: '更换小组' }).click();
       await expect(panel.getByRole('status')).toHaveText('已报名赤道组');
       await expect(arctic.getByText(members[0].teamName, { exact: true })).toHaveCount(0);

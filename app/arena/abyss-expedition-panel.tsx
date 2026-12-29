@@ -148,12 +148,15 @@ export default function AbyssExpeditionPanel({ deadline, now, round, player, pla
           const ids = selection
             ? [...selection.groups[group]].sort((a, b) => (byEntry.get(a)?.index ?? registrations.length) - (byEntry.get(b)?.index ?? registrations.length))
             : registrations.filter(row => row.chosen_group === group).map(row => row.entry_id);
-          return <section className={styles.group} aria-label={abyssGroupNames[group]} key={group}>
-            <h3>{canRegister ? <label>
-              <input type="radio" name="abyss-group" value={group} checked={draft === group} onChange={() => { setDraft(group); setError(''); }} />
-              {abyssGroupNames[group]}
-            </label> : abyssGroupNames[group]}
-              {standing ? <span>{standing.points} 分</span> : !open || state ? <span>{ids.length} 人</span> : null}
+          const groupName = abyssGroupNames[group];
+          const groupValue = standing ? <span>{standing.points} 分</span> : !open || state ? <span>{ids.length} 人</span> : null;
+          return <section className={styles.group} aria-label={groupName} key={group}>
+            <h3 className={canRegister ? styles.selectableHeading : undefined}>
+              {canRegister ? <label>
+                <input type="radio" name="abyss-group" value={group} aria-label={groupName} checked={draft === group} onChange={() => { setDraft(group); setError(''); }} />
+                {groupName}
+                {groupValue}
+              </label> : <>{groupName}{groupValue}</>}
             </h3>
             {ids.length ? <ul>{ids.map(id => {
               const time = byEntry.get(id)?.time;
