@@ -12,7 +12,13 @@ import type { DuelPlayer } from './live-arena';
 
 export type AbyssRound = {
   abyssResult?: AbyssResult;
-  teams: { entryId: number; captainPoints: number }[];
+  teams: {
+    entryId: number;
+    captainName: string | null;
+    viceCaptainName?: string | null;
+    captainPoints: number;
+    captainStatus?: 'not_started' | 'playing' | 'finished';
+  }[];
 };
 
 type Props = {
@@ -123,7 +129,7 @@ export default function AbyssExpeditionPanel({ deadline, now, round, player, pla
   const result = round?.abyssResult;
   const order = result?.standings.length ? result.standings.map(item => item.group) : abyssGroups;
   const names = new Map(players.map(item => [item.entryId, item.name]));
-  const scores = new Map(round?.teams.map(item => [item.entryId, item.captainPoints]));
+  const captainRows = new Map(round?.teams.map(team => [team.entryId, team]));
   const entryId = player?.entryId;
   const ownGroup = selection && entryId !== undefined ? abyssGroups.find(group => selection.groups[group].includes(entryId)) : undefined;
   const ownLife = entryId === undefined ? 0 : (result?.life[entryId] ?? 0);
@@ -149,7 +155,12 @@ export default function AbyssExpeditionPanel({ deadline, now, round, player, pla
             ? [...selection.groups[group]].sort((a, b) => (byEntry.get(a)?.index ?? registrations.length) - (byEntry.get(b)?.index ?? registrations.length))
             : registrations.filter(row => row.chosen_group === group).map(row => row.entry_id);
           const groupName = abyssGroupNames[group];
-          const groupValue = standing ? <span>{standing.points} 分</span> : !open || state ? <span>{ids.length} 人</span> : null;
+          const currentTotal = selection && ids.length > 0 && ids.every(id => captainRows.has(id))
+            ? ids.reduce((total, id) => total + (captainRows.get(id)?.captainPoints ?? 0), 0)
+            : null;
+          const groupValue = standing ? <span>{standing.points} 分</span>
+            : currentTotal !== null ? <span>当前 {currentTotal} 分</span>
+            : !open || state ? <span>{ids.length} 人</span> : null;
           return <section className={styles.group} aria-label={groupName} key={group}>
             <h3 className={canRegister ? styles.selectableHeading : undefined}>
               {canRegister ? <label>
@@ -159,13 +170,19 @@ export default function AbyssExpeditionPanel({ deadline, now, round, player, pla
               </label> : <>{groupName}{groupValue}</>}
             </h3>
             {ids.length ? <ul>{ids.map(id => {
+              const team = captainRows.get(id);
               const time = byEntry.get(id)?.time;
               return <li key={id}>
                 <div>
                   <span>{names.get(id) ?? `FPL ID ${id}`}</span>
-                  {time ? <time dateTime={time}>{registrationTime.format(Date.parse(time))}</time> : null}
+                  {selection ? <div className={styles.picks}>
+                    <span><b>C</b> {team?.captainName ?? '—'}</span>
+                    <span><b>VC</b> {team?.viceCaptainName ?? '—'}</span>
+                  </div> : time ? <time dateTime={time}>{registrationTime.format(Date.parse(time))}</time> : null}
                 </div>
-                {standing ? <span>{scores.get(id) ?? 0} 分</span> : null}
+                {selection ? <span className={styles.points}>
+                  {!team ? '—' : team.captainStatus === 'not_started' && !standing ? '未开赛' : `${team.captainPoints} 分`}
+                </span> : null}
               </li>;
             })}</ul> : null}
           </section>;

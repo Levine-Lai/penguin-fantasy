@@ -30,7 +30,11 @@ section.panel { margin-block-end: 2rem; }
 .group ul { margin: 0; padding: 0; list-style: none; }
 .group li { border-top: 1px solid var(--arena-rule); font-size: var(--ui-text-sm); }
 .group h3 span, .group li > span { flex-shrink: 0; }
-.group time { display: block; margin-top: .15rem; color: var(--arena-muted); }
+.group time, .picks { margin-top: .15rem; color: var(--arena-muted); }
+.group time { display: block; }
+.picks { display: flex; flex-wrap: wrap; gap: .15rem .65rem; }
+.picks b { color: var(--color-accent); }
+.points { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .group h3 span, .retry { color: var(--color-accent); }
 .retry { background: transparent; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 .error { color: var(--color-error); }
