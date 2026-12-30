@@ -20,7 +20,18 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 844], [768, 1024], 
     await page.goto('/');
     await page.locator('label.rank-row').first().click();
     await page.getByRole('button', { name: '确认发起决斗', exact: true }).click();
-    await page.getByRole('button', { name: '确认提交', exact: true }).click();
+    const confirmation = page.getByRole('dialog', { name: '确认发起决斗', exact: true });
+    await expect(confirmation).toBeVisible();
+    const clipped = await confirmation.evaluate(element => {
+      const fighters = [...element.querySelectorAll('strong')];
+      return fighters.some(name => {
+        const player = name.parentElement!;
+        return player.scrollWidth > player.clientWidth + 1;
+      }) || element.scrollWidth > element.clientWidth + 1;
+    });
+    expect(clipped).toBe(false);
+    await confirmation.screenshot({ path: `test-results/duel-confirm-${width}-${height}.png` });
+    await confirmation.getByRole('button', { name: '确认提交', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '操作失败', exact: true });
     await expect(dialog).toBeVisible();
     const detail = dialog.locator('p');
@@ -32,7 +43,8 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 844], [768, 1024], 
       const button = element.querySelector('button')!.getBoundingClientRect();
       return { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
         headingBottom: heading.bottom, detailTop: detail.top, detailBottom: detail.bottom, buttonTop: button.top,
-        buttonWidth: button.width, textWidth: detail.width, clipped: element.scrollWidth > element.clientWidth + 1 };
+        height: bounds.height, buttonHeight: button.height, buttonWidth: button.width,
+        textWidth: detail.width, clipped: element.scrollWidth > element.clientWidth + 1 };
     });
     expect(geometry.left).toBeGreaterThanOrEqual(8);
     expect(geometry.right).toBeLessThanOrEqual(width - 8);
@@ -40,6 +52,11 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 844], [768, 1024], 
     expect(geometry.bottom).toBeLessThanOrEqual(height);
     expect(geometry.headingBottom).toBeLessThan(geometry.detailTop);
     expect(geometry.detailBottom).toBeLessThan(geometry.buttonTop);
+    expect(geometry.height).toBeLessThanOrEqual(220);
+    expect(geometry.detailTop - geometry.headingBottom).toBeLessThanOrEqual(20);
+    expect(geometry.buttonTop - geometry.detailBottom).toBeLessThanOrEqual(20);
+    expect(geometry.buttonHeight).toBeGreaterThanOrEqual(44);
+    expect(geometry.buttonHeight).toBeLessThanOrEqual(52);
     expect(Math.abs(geometry.buttonWidth - geometry.textWidth)).toBeLessThan(2);
     expect(geometry.clipped).toBe(false);
     await page.screenshot({ path: `test-results/error-dialog-${width}-${height}.png` });

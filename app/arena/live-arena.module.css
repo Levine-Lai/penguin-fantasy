@@ -65,12 +65,14 @@
   .profile h3 { margin-block: .5rem; font-size: var(--ui-text-lg); }
 }
 @media (max-width: 30rem) { .candidates { grid-template-columns: minmax(0, 1fr); } }
-.confirmDialog { position: fixed; inset: 0; width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: clamp(1rem, 3vw, 1.6rem); overflow-y: auto; border: 1.2rem solid var(--arena-rule); border-image: var(--arena-frame-image) 155 / 1.2rem stretch; color: var(--arena-ink); background: var(--color-paper); background-clip: padding-box; box-shadow: 0 1.5rem 5rem var(--color-shadow); }
-.confirmDialog::backdrop { background: var(--color-scrim); backdrop-filter: blur(6px); }
-.confirmDialog h2 { margin: .5rem 0 1.5rem; font-size: var(--ui-text-title); }
-.confirmDialog header small { color: var(--arena-cyan); }
-.confirmPlayers { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .8rem; padding: 1.2rem 0; border-block: 1px solid var(--arena-rule); text-align: center; }
-.confirmPlayer { min-width: 0; display: grid; grid-template-rows: auto 1fr auto; align-self: stretch; align-items: center; justify-items: center; gap: .65rem; }
+.confirmContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+.confirmContent header { display: grid; gap: var(--space-2xs); }
+.confirmContent header small { color: var(--arena-cyan); font-size: var(--ui-text-sm); }
+.confirmContent p { margin: 0; color: var(--arena-muted); font-size: var(--ui-text-base); line-height: 1.55; }
+.errorDialog { --dialog-width: 26rem; }
+.confirmContent .failureDetail { color: var(--color-error); }
+.confirmPlayers { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-xs); padding-block: var(--space-sm); border-block: 1px solid var(--arena-rule); text-align: center; }
+.confirmPlayer { min-width: 0; display: grid; grid-template-rows: auto 1fr auto; align-self: stretch; align-items: center; justify-items: center; gap: var(--space-xs); }
 .confirmPlayer > small { color: var(--arena-muted); font-size: var(--ui-text-sm); }
 .confirmPlayer > strong { max-width: 100%; overflow-wrap: anywhere; font-size: var(--ui-text-base); }
 .confirmVersus { color: var(--arena-cyan); font: 700 var(--ui-text-sm) var(--font-label); }
@@ -78,19 +80,9 @@
 .confirmDrops { display: grid; grid-template-columns: repeat(var(--hp-columns), .9rem); gap: .2rem; max-width: 100%; min-height: calc(var(--confirmation-heart-rows, 1) * 1rem - .2rem); align-content: start; }
 .confirmDrops :global(.blood-drop) { width: .9rem; height: .8rem; }
 .confirmHealth :global(.blood-drop) { flex-shrink: 0; margin: 0; }
-.confirmDialog p { color: var(--arena-muted); line-height: 1.7; font-size: var(--ui-text-sm); margin: 1rem 0 1.5rem; }
-.confirmDialog p.failureDetail { color: var(--color-error); overflow-wrap: anywhere; }
-.confirmActions { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
-.confirmActions button { min-height: 2.8rem; border: 1px solid var(--arena-rule); background: var(--color-paper-2); color: var(--arena-ink); cursor: pointer; }
-.confirmActions button[type=submit] { border-color: var(--arena-cyan); color: var(--arena-cyan); background: var(--color-accent-a14); }
-.confirmActions button:disabled { opacity: .5; cursor: default; }
-.confirmDialog :focus-visible { outline: 2px solid var(--arena-cyan); outline-offset: 3px; }
-@media (max-width: 30rem) {
-  .confirmDialog { padding: .9rem .6rem; border-width: .8rem; border-image-width: .8rem; }
-  .confirmPlayers { gap: .4rem; padding-block: 1rem; }
-  .confirmPlayer { gap: .5rem; }
-  .confirmPlayer > strong { font-size: var(--ui-text-base); }
-  .confirmActions { gap: .6rem; }
+@media (max-width: 32rem) {
+  .confirmPlayers .confirmDrops { grid-template-columns: repeat(var(--hp-columns), .75rem); gap: .15rem; min-height: calc(var(--confirmation-heart-rows) * .85rem - .15rem); }
+  .confirmPlayers .confirmDrops :global(.blood-drop) { width: .75rem; height: .7rem; }
 }
 
 /* Share every card row across each desktop group and both participants. */
@@ -130,14 +122,6 @@
 .excludedOutcome::before { display: none; }
 .duelOutcome .excludedReason { grid-column: 1 / -1; color: var(--color-error); text-align: center; }
 .duelVersus { font-size: var(--ui-text-sm); }
-.confirmDialog { font-size: var(--ui-text-base); }
-.errorDialog { width: min(28rem, calc(100% - 2rem)); padding: clamp(1rem, 4vw, 1.5rem); }
-.errorDialog[open] { display: grid; gap: 1rem; }
-.errorDialog h2 { margin: 0; font-size: var(--ui-text-lg); line-height: 1.4; }
-.errorDialog p.failureDetail { margin: 0; font-size: var(--ui-text-base); line-height: 1.65; }
-.errorDialog .confirmActions { grid-template-columns: minmax(0, 1fr); margin-top: .25rem; }
-.errorDialog .confirmActions button { min-height: 2.8rem; padding: .65rem 1rem; font: 700 var(--ui-text-base)/1.4 var(--font-label); }
-.errorDialog :focus-visible { outline-width: 2px; outline-offset: -4px; }
 
 @media (max-width: 32rem) {
   .titleRow { gap: .75rem; }

@@ -6,6 +6,7 @@ import type { createDuelClient } from './duel-client';
 import type { DuelPlayer } from './live-arena';
 import { resurrectionClosesAt, resurrectionOpensAt } from '../../shared/resurrection';
 import heading from '../components/section-heading.module.css';
+import dialog from '../components/dialog.module.css';
 import frame from '../test/arena.module.css';
 import arena from './live-arena.module.css';
 import styles from './resurrection-panel.module.css';
@@ -174,13 +175,13 @@ export default function ResurrectionPanel({ player, players, community, client, 
             : <button className={frame.challengeButton} type="button" disabled={busy || !status || uncertain} onClick={() => confirmDialog.current?.showModal()}>
               <strong>{busy ? '正在提交…' : `报名${teamName}`}</strong>
             </button>}
-    <dialog ref={confirmDialog} className={arena.confirmDialog} aria-labelledby="resurrection-confirm-title" aria-describedby="resurrection-confirm-note">
-      <form method="dialog" onSubmit={event => {
+    <dialog ref={confirmDialog} className={`${dialog.panel} ${dialog.native}`} aria-labelledby="resurrection-confirm-title" aria-describedby="resurrection-confirm-note">
+      <form className={arena.confirmContent} method="dialog" onSubmit={event => {
         if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'confirm') void signedUp();
       }}>
-        <h2 id="resurrection-confirm-title">确认报名</h2>
+        <h2 className={dialog.heading} id="resurrection-confirm-title">确认报名</h2>
         <p id="resurrection-confirm-note">{player?.name}将报名{teamName}。提交后锁定本轮普通决斗资格。</p>
-        <div className={arena.confirmActions}><button type="submit" value="cancel" className={styles.cancel}>取消</button><button type="submit" value="confirm">确认报名</button></div>
+        <div className={dialog.actions}><button type="submit" value="cancel">取消</button><button type="submit" value="confirm" className={dialog.primary}>确认报名</button></div>
       </form>
     </dialog>
     {error ? <p className={styles.error} role="alert">{error}<button type="button" disabled={busy} onClick={() => { setError(''); void readOwn().catch(() => setError('状态读取失败，请稍后重试')); }}>核对报名状态</button></p> : null}
