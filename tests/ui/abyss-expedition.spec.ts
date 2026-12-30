@@ -9,7 +9,7 @@ const members = snapshot.league.teams as { entryId: number; teamName: string }[]
 for (const width of [320, 375, 390, 768, 1440]) {
   test(`${width}px expedition eligibility, registration and finalized group results`, async ({ page }, info) => {
     const identity = members[0].entryId, eligible = width !== 768;
-    let closed = false, lateEntry = false, rosterReads = 0;
+    let closed = false, finalized = false, lateEntry = false, rosterReads = 0;
     let group: string | null = null;
     let changedAt = opensAt;
     await page.setViewportSize({ width, height: 950 });
@@ -27,10 +27,16 @@ for (const width of [320, 375, 390, 768, 1440]) {
         return;
       }
       const result = { ...snapshot.history, snapshots: [...snapshot.history.snapshots, {
-        gw: 18, ready: true, finished: true, officialFinalized: true, deadlineHasPassed: true, deadlineTime: deadline,
-        teams: members.slice(0, 3).map(({ entryId }, i) => ({ entryId, captainName: '队长', captainPoints: 14 - i, captainPickRate: 10 })),
-        abyssResult: { standings: [{ group: 'antarctic', points: 14 }, { group: 'arctic', points: 13 }, { group: 'equator', points: 12 }],
-          life: { [identity]: 2 } },
+        gw: 18, ready: true, finished: finalized, officialFinalized: finalized, deadlineHasPassed: true, deadlineTime: deadline,
+        teams: members.slice(0, 3).map(({ entryId }, i) => ({
+          entryId, captainName: i === 0 ? 'Haaland' : 'Bowen', viceCaptainName: 'Palmer',
+          captainStatus: i === 2 && !finalized ? 'not_started' : 'finished',
+          captainPoints: i === 2 && !finalized ? 0 : 14 - i, captainPickRate: 10,
+        })),
+        abyssResult: finalized ? {
+          standings: [{ group: 'antarctic', points: 14 }, { group: 'arctic', points: 13 }, { group: 'equator', points: 12 }],
+          life: { [identity]: 2 },
+        } : undefined,
       }] };
       if (path === '/api/abyss-expedition') {
         rosterReads++;
@@ -93,9 +99,18 @@ for (const width of [320, 375, 390, 768, 1440]) {
     closed = true;
     await page.clock.setFixedTime(new Date('2026-12-31T01:00:00Z'));
     await page.reload();
+    const southMember = antarctic.getByRole('listitem');
+    await expect(southMember).toContainText('C Haaland');
+    await expect(southMember).toContainText('VC Palmer');
+    await expect(southMember).toContainText('14 分');
+    await expect(antarctic.getByRole('heading')).toContainText('当前 14 分');
+    await expect(equator.getByRole('listitem')).toContainText('未开赛');
+    await expect(panel.locator('time')).toHaveCount(0);
+
+    finalized = true;
+    await page.reload();
     await expect(panel.getByRole('region').first()).toHaveAccessibleName('南极组');
-    await expect(antarctic).toContainText('14 分');
-    if (eligible) await expect(antarctic.locator('time')).toHaveAttribute('datetime', changedAt);
+    await expect(antarctic.getByRole('heading')).toHaveText('南极组14 分');
     await expect(panel.getByRole('status')).toHaveText('你的分组：南极组 · 复活（2 血）');
     await expect(panel.getByRole('radio')).toHaveCount(0);
     expect(await panel.evaluate(element => {
