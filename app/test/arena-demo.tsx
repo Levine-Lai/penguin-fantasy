@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import styles from "./arena.module.css";
+import dialog from "../components/dialog.module.css";
 
 const siteBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const isAfterDeadline = true;
@@ -412,12 +413,12 @@ export default function ArenaDemo() {
         </article>
       </section>
 
-      {dialogStep === "select" ? <div className={styles.dialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogStep("closed"); }}>
-        <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="duel-dialog-title">
-          <button className={styles.closeButton} type="button" onClick={() => setDialogStep("closed")} aria-label="关闭挑战申请">×</button>
-          <header>
+      {dialogStep === "select" ? <div className={dialog.overlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogStep("closed"); }}>
+        <section className={`${dialog.panel} ${styles.dialog}`} role="dialog" aria-modal="true" aria-labelledby="duel-dialog-title">
+          <button className={dialog.close} type="button" onClick={() => setDialogStep("closed")} aria-label="关闭挑战申请">×</button>
+          <header className={dialog.withClose}>
             <small>GW9 · DDL 前申请</small>
-            <h2 id="duel-dialog-title">发起决斗申请</h2>
+            <h2 className={dialog.heading} id="duel-dialog-title">发起决斗申请</h2>
             <p>当前身份：<strong>{myDemoName}</strong></p>
           </header>
           <form onSubmit={reviewChallenge}>
@@ -450,22 +451,22 @@ export default function ArenaDemo() {
               </nav>
             </fieldset>
             {feedback ? <p className={styles.feedback} role="alert">{feedback}</p> : null}
-            <div className={styles.dialogActions}>
+            <div className={`${dialog.actions} ${styles.dialogActions}`}>
               <button type="button" onClick={() => setDialogStep("closed")}>取消</button>
-              <button type="submit">确认发起挑战</button>
+              <button className={dialog.primary} type="submit">确认发起挑战</button>
             </div>
           </form>
         </section>
       </div> : null}
 
-      {dialogStep === "confirm" && selectedCandidate ? <div className={styles.dialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogStep("closed"); }}>
-        <section className={`${styles.dialog} ${styles.confirmDialog}`} role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
-          <button className={styles.closeButton} type="button" onClick={() => setDialogStep("closed")} aria-label="关闭二次确认">×</button>
-          <header>
-            <small>GW9 · FINAL CONFIRMATION</small>
-            <h2 id="confirm-dialog-title">确认挑战对象</h2>
+      {dialogStep === "confirm" && selectedCandidate ? <div className={dialog.overlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogStep("closed"); }}>
+        <section className={`${dialog.panel} ${styles.dialog} ${styles.confirmDialog}`} role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
+          <button className={dialog.close} type="button" onClick={() => setDialogStep("closed")} aria-label="关闭二次确认">×</button>
+          <header className={dialog.withClose}>
+            <small>GW9</small>
+            <h2 className={dialog.heading} id="confirm-dialog-title">确认挑战对象</h2>
           </header>
-          <div className={styles.confirmBody}>
+          <div>
             <div className={styles.confirmVersus}>
               <article>
                 <small>挑战者 · RANK {me?.rank ?? "-"}</small>
@@ -480,9 +481,9 @@ export default function ArenaDemo() {
               </article>
             </div>
             <p className={styles.hiddenCaptainNotice}>双方队长与得分将在 DDL 后统一公开</p>
-            <div className={styles.dialogActions}>
+            <div className={`${dialog.actions} ${styles.dialogActions}`}>
               <button type="button" onClick={() => setDialogStep("select")}>返回重选</button>
-              <button type="button" className={styles.primaryAction} onClick={confirmChallenge}>确认提交</button>
+              <button type="button" className={dialog.primary} onClick={confirmChallenge}>确认提交</button>
             </div>
           </div>
         </section>

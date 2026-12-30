@@ -5,6 +5,7 @@ import { chinaTime, loadCommunity, duelSelectionLabels, type Community, type Due
 import { createDuelClient, UncertainSubmission, type PlayerSession } from './duel-client';
 import frame from '../test/arena.module.css';
 import styles from './live-arena.module.css';
+import dialog from '../components/dialog.module.css';
 import heading from '../components/section-heading.module.css';
 import { iceHuntFollowUpGw } from '../../shared/ice-hunt';
 import { abyssGw } from '../../shared/abyss-expedition';
@@ -324,9 +325,9 @@ export default function LiveArena({ player, players, showResurrection, resurrect
       <header className={`${heading.heading} ${styles.header}`}><div><small>GW{resultGw}</small><h2>决斗情况</h2></div><div className={styles.filters} role="group" aria-label="决斗显示范围"><button type="button" aria-pressed={duelFilter === 'selected'} onClick={() => setDuelFilter('selected')}>已生效</button><button type="button" aria-pressed={duelFilter === 'all'} onClick={() => setDuelFilter('all')}>全部</button></div></header>
       <div className={styles.duels}>{renderDuels(displayedDuels)}{!displayedDuels.length ? <p className={styles.muted}>{revealed && !selectionReady ? '正在确认队长与入选对阵。' : '本轮暂无对阵。'}</p> : null}</div>
     </section> : null}
-    <dialog ref={confirmDialog} className={styles.confirmDialog} style={assets} aria-labelledby="confirm-duel-title" aria-describedby="confirm-duel-note" onCancel={event => { if (busy) event.preventDefault(); else setConfirmation(null); }} onClick={event => { if (event.target === event.currentTarget && !busy) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setConfirmation(null); } }}>
-      <form onSubmit={submit}>
-        <header><small>GW{confirmation?.gw ?? round?.gw ?? 9}</small><h2 id="confirm-duel-title">确认发起决斗</h2></header>
+    <dialog ref={confirmDialog} className={`${dialog.panel} ${dialog.native}`} style={assets} aria-labelledby="confirm-duel-title" aria-describedby="confirm-duel-note" onCancel={event => { if (busy) event.preventDefault(); else setConfirmation(null); }} onClick={event => { if (event.target === event.currentTarget && !busy) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setConfirmation(null); } }}>
+      <form className={styles.confirmContent} onSubmit={submit}>
+        <header><small>GW{confirmation?.gw ?? round?.gw ?? 9}</small><h2 className={dialog.heading} id="confirm-duel-title">确认发起决斗</h2></header>
         <div className={styles.confirmPlayers} style={{ '--confirmation-heart-rows': healthRows } as CSSProperties}>
           <div className={styles.confirmPlayer}>
             <small>挑战者</small><strong>{player?.name}</strong>
@@ -339,12 +340,15 @@ export default function LiveArena({ player, players, showResurrection, resurrect
           </div>
         </div>
         <p id="confirm-duel-note">每轮只能提交一次，提交后不能修改。</p>
-        <div className={styles.confirmActions}><button type="button" disabled={busy} onClick={() => setConfirmation(null)}>取消</button><button type="submit" disabled={busy}>{busy ? '正在提交…' : '确认提交'}</button></div>
+        <div className={dialog.actions}><button type="button" disabled={busy} onClick={() => setConfirmation(null)}>取消</button><button type="submit" className={dialog.primary} disabled={busy}>{busy ? '正在提交…' : '确认提交'}</button></div>
       </form>
     </dialog>
-    <dialog ref={errorDialog} className={`${styles.confirmDialog} ${styles.errorDialog}`} style={assets} aria-labelledby="duel-error-title" aria-describedby="duel-error-detail" onCancel={() => setFailure('')}>
-      <h2 id="duel-error-title">{uncertain ? '报名结果待确认' : '操作失败'}</h2><p id="duel-error-detail" className={styles.failureDetail}>{failure}</p>
-      <div className={styles.confirmActions}><button type="button" onClick={() => setFailure('')}>知道了</button></div>
+    <dialog ref={errorDialog} className={`${dialog.panel} ${dialog.native} ${styles.errorDialog}`} style={assets} aria-labelledby="duel-error-title" aria-describedby="duel-error-detail" onCancel={() => setFailure('')}>
+      <div className={styles.confirmContent}>
+        <h2 className={dialog.heading} id="duel-error-title">{uncertain ? '报名结果待确认' : '操作失败'}</h2>
+        <p id="duel-error-detail" className={styles.failureDetail}>{failure}</p>
+        <div className={dialog.actions}><button type="button" className={dialog.primary} onClick={() => setFailure('')}>知道了</button></div>
+      </div>
     </dialog>
   </div>;
 }

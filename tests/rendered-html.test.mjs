@@ -250,7 +250,6 @@ test("keeps the five-stage interaction and unified ranking contracts", async () 
   assert.match(css, /\.ranking-pagination button\s*\{[^}]*clip-path:/);
   assert.match(css, /transparent relic frame \+ compact desktop roster/);
   assert.match(css, /\.ranking-panel\s*\{\s*background-clip:\s*padding-box;\s*box-shadow:\s*none;/);
-  assert.match(css, /\.player-login-overlay\s*\{/);
   assert.match(css, /\.player-login-dialog\s*\{/);
   assert.match(css, /\.my-ranking-strip\s*\{/);
   assert.match(css, /\.my-ranking-strip\s*\{[\s\S]*?border:\s*0;/);

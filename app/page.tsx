@@ -7,6 +7,7 @@ import staticFplData from "./static-fpl-data.json";
 import InlineCaptainHistory, { type CaptainHistoryEntry } from "./components/captain-history";
 import heading from "./components/section-heading.module.css";
 import ledger from "./components/leaderboard.module.css";
+import dialog from "./components/dialog.module.css";
 import LiveArena from './arena/live-arena';
 import { abyssGw, abyssLife, type AbyssResult } from '../shared/abyss-expedition';
 import { captainLife, playerHealth } from '../shared/player-health';
@@ -933,17 +934,17 @@ export function HomeView({ arenaPreview, initialStage }: { arenaPreview?: ReactN
         <p>{stage.description}</p>
       </section>
 
-      {loginStep !== "closed" ? <div className="player-login-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeLogin(); }} onKeyDown={(event) => { if (event.key === "Escape") closeLogin(); }}>
-        <section className="player-login-dialog" role="dialog" aria-modal="true" aria-labelledby="player-login-title">
-          <button className="player-login-close" type="button" onClick={closeLogin} aria-label="关闭登录对话框">×</button>
-          <h2 id="player-login-title">{loginStep === "identify" ? "登录企鹅杯" : "再次确认 FPL ID"}</h2>
+      {loginStep !== "closed" ? <div className={dialog.overlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeLogin(); }} onKeyDown={(event) => { if (event.key === "Escape") closeLogin(); }}>
+        <section className={`${dialog.panel} player-login-dialog`} role="dialog" aria-modal="true" aria-labelledby="player-login-title">
+          <button className={dialog.close} type="button" onClick={closeLogin} aria-label="关闭登录对话框">×</button>
+          <h2 className={`${dialog.heading} ${dialog.withClose}`} id="player-login-title">{loginStep === "identify" ? "登录企鹅杯" : "再次确认 FPL ID"}</h2>
           {loginStep === "confirm" && pendingLoginTeam ? <p className="player-login-found">已找到玩家：<strong>{pendingLoginTeam.teamName}</strong></p> : <p>输入 FPL 数字 ID。</p>}
           <form onSubmit={loginStep === "identify" ? submitPlayerId : confirmPlayerId}>
             <label htmlFor="player-fpl-id">FPL ID</label>
             <input id="player-fpl-id" name="fpl-id" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" autoFocus value={loginValue} onChange={(event) => { setLoginValue(event.target.value); setLoginError(""); }} aria-describedby={loginError ? "player-login-note player-login-error" : "player-login-note"} />
             {loginError ? <strong className="player-login-error" id="player-login-error" role="alert">{loginError}</strong> : null}
             <small id="player-login-note">FPL ID 用于个人战榜及登录统计，不代表官方账号认证。</small>
-            <div className="player-login-actions"><button type="button" onClick={closeLogin}>取消</button><button type="submit">{loginStep === "identify" ? "下一步" : "确认登录"}</button></div>
+            <div className={`${dialog.actions} player-login-actions`}><button type="button" onClick={closeLogin}>取消</button><button className={dialog.primary} type="submit">{loginStep === "identify" ? "下一步" : "确认登录"}</button></div>
           </form>
         </section>
       </div> : null}

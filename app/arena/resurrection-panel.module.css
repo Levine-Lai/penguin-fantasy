@@ -15,7 +15,6 @@ section.panel { margin-block-end: 2rem; }
 .captains { display: grid; gap: .2rem; color: var(--arena-muted); font-size: var(--ui-text-sm); }
 .panel .team .score { width: clamp(2.5rem, 7vw, 4rem); height: 2.4rem; margin-top: 0; }
 .roster time { color: var(--arena-muted); font-size: var(--ui-text-sm); }
-.cancel[value="cancel"] { border-color: var(--arena-rule); color: var(--arena-ink); background: var(--color-paper-2); }
 .total { color: var(--color-accent); font-size: var(--ui-text-lg); }
 .error button { min-height: 2.75rem; padding: .65rem 1.25rem; border: 1px solid var(--color-accent); color: var(--color-accent); background: var(--color-paper-2); font: inherit; cursor: pointer; }
 .confirmed, .result { overflow-wrap: anywhere; }

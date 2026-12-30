@@ -102,6 +102,11 @@ for (const width of [320, 375, 390, 768, 1440]) {
     await signup.click();
     const dialog = panel.getByRole('dialog', { name: '确认报名' });
     await expect(dialog).toBeVisible();
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(12);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 12);
+    expect(bounds.height).toBeLessThanOrEqual(240);
+    await dialog.screenshot({ path: `test-results/resurrection-confirm-${width}.png` });
     expect(posts).toBe(0);
     await dialog.getByRole('button', { name: '取消' }).click();
     await expect(dialog).toBeHidden();
